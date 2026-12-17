@@ -8,7 +8,7 @@ enum PrivacySetting { blurPhoto, discreetAlerts, hidePresence, pause }
 
 /// Le membre connecté : réponses d'inscription, langue, wali et réglages.
 class Session extends ChangeNotifier {
-  Session({AppLanguage language = AppLanguage.fr}) : _language = language;
+  Session({this._language = AppLanguage.fr});
 
   static const minAge = 18;
   static const maxAge = 99;
