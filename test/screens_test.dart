@@ -125,8 +125,11 @@ void main() {
       const Offset(220, 0),
       const Duration(milliseconds: 300),
     );
+    // La carte sort, puis l'écran suivant s'ouvre.
+    await settle(tester);
     await settle(tester);
     await tester.tap(find.text('Annuler mon intérêt'));
+    await settle(tester);
     await settle(tester);
     expect(state.proposals.position, 1);
     expect(find.text('Passer'), findsOneWidget);
@@ -146,12 +149,13 @@ void main() {
 
     await tester.enterText(find.byType(EditableText), '771234567');
     await tester.pump();
-    expect(find.text('77 123 45 67'), findsOneWidget);
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.controller.text, '77 123 45 67');
     await tester.tap(find.text('Recevoir le code'));
     await settle(tester);
     expect(state.account.phone.e164, '+221771234567');
     expect(find.text('Code à 6 chiffres'), findsOneWidget);
-    await tester.enterText(find.byType(EditableText), '123456');
+    await tester.enterText(find.byType(EditableText).last, '123456');
     await settle(tester);
     expect(find.text('Vous êtes…'), findsOneWidget);
   });
