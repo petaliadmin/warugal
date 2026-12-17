@@ -158,7 +158,7 @@ void main() {
     await tester.enterText(find.byType(EditableText).last, '123456');
     await settle(tester);
     await settle(tester);
-    expect(find.text('Vous êtes…'), findsOneWidget);
+    expect(find.text('Une femme'), findsOneWidget);
   });
 
   testWidgets('choisir un autre pays', (tester) async {
