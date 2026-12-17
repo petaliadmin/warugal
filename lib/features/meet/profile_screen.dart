@@ -37,25 +37,40 @@ class ProfileScreen extends StatelessWidget {
       MarriageDelay.withinYear => s.delayYear,
       MarriageDelay.oneOrTwoYears => s.delayTwoYears,
     };
-    final facts = [
+    final answers = <(WarugalIconData, String, String?)>[
       (WarugalIcons.me, s.factStatus, status),
       (
         WarugalIcons.families,
         s.factChildren,
-        profile.children == 0 ? s.none : '${profile.children}',
+        switch (profile.children) {
+          null => null,
+          0 => s.none,
+          final count => '$count',
+        },
       ),
       (WarugalIcons.appointment, s.factMarriage, delay),
       (
         WarugalIcons.engagement,
         s.factPolygamy,
-        profile.openToPolygamy ? s.yes : s.no,
+        switch (profile.openToPolygamy) {
+          null => null,
+          final open => open ? s.yes : s.no,
+        },
       ),
-      (WarugalIcons.mosque, s.factPractice, profile.practice.of(language)),
+      (WarugalIcons.mosque, s.factPractice, profile.practice?.of(language)),
       (
         WarugalIcons.wali,
         s.factFamily(profile.gender),
-        profile.familyInformed ? s.informed : s.notInformed,
+        switch (profile.familyInformed) {
+          null => null,
+          final informed => informed ? s.informed : s.notInformed,
+        },
       ),
+    ];
+    // Ce que la personne n'a pas dit n'est pas affiché.
+    final facts = [
+      for (final (icon, label, value) in answers)
+        if (value != null) (icon, label, value),
     ];
     final hidden = context.app.isPhotoHidden(profile);
     final insets = MediaQuery.paddingOf(context);
@@ -88,11 +103,16 @@ class ProfileScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Headline(s.nameAndAge(profile.firstName, profile.age)),
-                      AppLabel.muted(profile.occupation.of(language)),
-                      const SizedBox(height: 16),
-                      _VoicePlayer(seconds: profile.voiceSeconds),
-                      const SizedBox(height: 16),
-                      AppLabel(profile.quote.of(language)),
+                      if (profile.occupation case final occupation?)
+                        AppLabel.muted(occupation.of(language)),
+                      if (profile.voiceSeconds > 0) ...[
+                        const SizedBox(height: 16),
+                        _VoicePlayer(seconds: profile.voiceSeconds),
+                      ],
+                      if (profile.quote case final quote?) ...[
+                        const SizedBox(height: 16),
+                        AppLabel(quote.of(language)),
+                      ],
                       const SizedBox(height: 16),
                       for (var i = 0; i < facts.length; i += 2) ...[
                         if (i > 0) const SizedBox(height: 16),
@@ -101,13 +121,20 @@ class ProfileScreen extends StatelessWidget {
                           children: [
                             Expanded(child: _Fact(facts[i])),
                             const SizedBox(width: 12),
-                            Expanded(child: _Fact(facts[i + 1])),
+                            Expanded(
+                              child: i + 1 < facts.length
+                                  ? _Fact(facts[i + 1])
+                                  : const SizedBox(),
+                            ),
                           ],
                         ),
                       ],
                       const Spacer(),
                       const SizedBox(height: 16),
-                      InterestButton(profile: profile),
+                      // Inutile une fois l'échange ouvert.
+                      if (!context.app.connected ||
+                          context.app.conversations.byId(profile.id) == null)
+                        InterestButton(profile: profile),
                     ],
                   ),
                 ),
@@ -126,7 +153,8 @@ class ProfileScreen extends StatelessWidget {
                   WarugalIcons.report,
                   label: s.reportProfile,
                   background: AppColors.white,
-                  onTap: () => context.push(Routes.report),
+                  onTap: () =>
+                      context.push(Routes.report, arguments: profile.id),
                 ),
               ],
             ),

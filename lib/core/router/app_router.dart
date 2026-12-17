@@ -4,6 +4,7 @@ import '../../features/chat/conversation_screen.dart';
 import '../../features/chat/offline_screen.dart';
 import '../../features/chat/questions_screen.dart';
 import '../../features/chat/unveil_screen.dart';
+import '../../features/entry/country_screen.dart';
 import '../../features/entry/language_screen.dart';
 import '../../features/entry/opening_screen.dart';
 import '../../features/entry/phone_screen.dart';
@@ -26,6 +27,7 @@ final Map<String, WidgetBuilder> _screens = {
   Routes.language: (_) => const LanguageScreen(),
   Routes.welcome: (_) => const WelcomeScreen(),
   Routes.phone: (_) => const PhoneScreen(),
+  Routes.country: (_) => const CountryScreen(),
   Routes.code: (_) => const CodeScreen(),
   Routes.gender: (_) => const GenderScreen(),
   Routes.name: (_) => const NameScreen(),

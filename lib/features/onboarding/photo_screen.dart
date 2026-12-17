@@ -13,8 +13,27 @@ import '../../state/app_scope.dart';
 import '../../state/session.dart';
 
 /// Choix de la visibilité de sa photo : visible, sauf si l'on préfère le flou.
-class PhotoScreen extends StatelessWidget {
+class PhotoScreen extends StatefulWidget {
   const PhotoScreen({super.key});
+
+  @override
+  State<PhotoScreen> createState() => _PhotoScreenState();
+}
+
+class _PhotoScreenState extends State<PhotoScreen> {
+  bool _busy = false;
+
+  /// Avec l'API, l'inscription se termine ici : le contrôle d'identité et le
+  /// wali n'existent pas encore côté serveur.
+  Future<void> _next() async {
+    final app = context.app;
+    if (!app.connected) return context.push(Routes.identity);
+    setState(() => _busy = true);
+    final failure = await app.completeSignUp();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (app.check(failure)) context.goHome(Routes.meet);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,9 +97,7 @@ class PhotoScreen extends StatelessWidget {
           ),
         ),
       ],
-      actions: [
-        PrimaryButton(s.keepPhoto, onTap: () => context.push(Routes.identity)),
-      ],
+      actions: [PrimaryButton(s.keepPhoto, busy: _busy, onTap: _next)],
     );
   }
 }

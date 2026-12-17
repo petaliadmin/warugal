@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 
 import '../../core/painting/portrait_styles.dart';
@@ -50,7 +48,10 @@ class _UnveilScreenState extends State<UnveilScreen> {
     final partner = conversation.partner;
     final name = partner.firstName;
     final iAmBlurred = app.session.isOn(PrivacySetting.blurPhoto);
-    final mine = _mine ?? (iAmBlurred && !partner.photoBlurred);
+    final mine =
+        _mine ??
+        (iAmBlurred &&
+            (!partner.photoBlurred || conversation.partnerAsksPhoto));
 
     final keepTalking = _button(s.keepTalking, context.back);
     final Widget main;
@@ -58,7 +59,8 @@ class _UnveilScreenState extends State<UnveilScreen> {
     final String title, text;
     if (mine) {
       final shown = conversation.myPhotoShown;
-      void show(bool value) => app.conversations.setMyPhotoShown(id, value);
+      Future<void> show(bool value) async =>
+          app.check(await app.conversations.setMyPhotoShown(id, value));
       title = shown ? s.mineShownTitle(name) : s.showMineTitle(name);
       text = s.showMineBody;
       main = shown ? keepTalking : _button(s.showMine, () => show(true));
@@ -85,7 +87,7 @@ class _UnveilScreenState extends State<UnveilScreen> {
       text = s.askPhotoBody;
       main = _button(
         s.askPhoto,
-        () => unawaited(app.conversations.requestPhoto(id)),
+        () async => app.check(await app.conversations.requestPhoto(id)),
       );
       others = [_link(s.notNow, context.back)];
     }

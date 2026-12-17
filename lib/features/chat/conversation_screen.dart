@@ -45,6 +45,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final conversation = currentConversation(context);
+    if (conversation == null || !conversation.unread) return;
+    // Après l'affichage : marquer comme lu redessine l'écran.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.app.conversations.markRead(conversation.id);
+    });
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
@@ -68,7 +79,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (replying) _Replying(name: conversation.partner.firstName),
       for (final message in conversation.messages.reversed)
         MessageBubble(
-          key: ValueKey(message.id),
+          key: ValueKey(message.key),
           message: message,
           playing: _playing == message.id,
           onPlay: () => _play(message),
@@ -90,12 +101,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
               itemBuilder: (_, index) => items[index],
             ),
           ),
-          Composer(
-            onText: (text) => unawaited(conversations.sendText(id, text)),
-            onVoice: (seconds) =>
-                unawaited(conversations.sendVoice(id, seconds)),
-            onIdeas: () => context.push(Routes.questions, arguments: id),
-          ),
+          if (conversation.partnerAsksPhoto && !conversation.closed)
+            _PhotoAsked(conversation: conversation),
+          if (conversation.closed)
+            _Closed(name: conversation.partner.firstName)
+          else
+            Composer(
+              voice: !context.app.connected,
+              onText: (text) => unawaited(conversations.sendText(id, text)),
+              onVoice: (seconds) =>
+                  unawaited(conversations.sendVoice(id, seconds)),
+              onIdeas: () => context.push(Routes.questions, arguments: id),
+            ),
         ],
       ),
     );
@@ -105,8 +122,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
 /// Échange visé par l'écran courant, sinon le premier en cours.
 Conversation? currentConversation(BuildContext context) {
   final conversations = context.app.conversations;
-  return conversations.byId(context.routeId ?? '') ??
-      conversations.items.firstOrNull;
+  final id = context.routeId;
+  return id == null ? conversations.items.firstOrNull : conversations.byId(id);
 }
 
 /// Nom, wali, signalement et avancée du parcours.
@@ -246,6 +263,55 @@ class OfflineBanner extends StatelessWidget {
         Expanded(child: AppLabel(context.s.offline, liveRegion: true)),
       ],
     ),
+  );
+}
+
+/// Le partenaire aimerait voir ma photo floutée. Je décide seul.
+class _PhotoAsked extends StatelessWidget {
+  const _PhotoAsked({required this.conversation});
+
+  final Conversation conversation;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: () => context.push(Routes.unveil, arguments: conversation.id),
+    focusRadius: 0,
+    child: Container(
+      color: AppColors.saffron,
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        children: [
+          const AppIcon(WarugalIcons.blurredPhoto, size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: AppLabel(
+              context.s.asksPhoto(conversation.partner.firstName),
+              weight: FontWeight.w600,
+            ),
+          ),
+          const AppIcon(WarugalIcons.next, size: 18),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Closed extends StatelessWidget {
+  const _Closed({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: AppColors.white,
+    padding: EdgeInsets.fromLTRB(
+      24,
+      20,
+      24,
+      24 + MediaQuery.paddingOf(context).bottom,
+    ),
+    child: AppLabel(context.s.closedBy(name), align: TextAlign.center),
   );
 }
 

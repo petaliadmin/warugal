@@ -21,3 +21,8 @@
 key.properties
 google-services.json
 GoogleService-Info.plist
+
+# Backend
+backend/node_modules/
+backend/dist/
+!.env.example

@@ -1,0 +1,66 @@
+export const genders = ['woman', 'man'] as const;
+export const maritalStatuses = ['never', 'divorced', 'widowed', 'married'] as const;
+export const marriageDelays = ['asap', 'within_year', 'one_or_two_years'] as const;
+export const practices = ['five_prayers', 'most_prayers', 'learning'] as const;
+
+export type Gender = (typeof genders)[number];
+export const minAge = 18;
+
+/** Ligne de `app.members`. */
+export interface MemberRow {
+  id: string;
+  first_name: string;
+  birth_year: number;
+  gender: Gender;
+  marital_status: (typeof maritalStatuses)[number];
+  marriage_delay: (typeof marriageDelays)[number];
+  language: 'fr' | 'en';
+  occupation: string | null;
+  quote: string | null;
+  practice: (typeof practices)[number] | null;
+  children: number | null;
+  open_to_polygamy: boolean | null;
+  family_informed: boolean | null;
+  blur_photo: boolean;
+  discreet_alerts: boolean;
+  hide_presence: boolean;
+  paused: boolean;
+  identity_verified_at: Date | null;
+  is_demo: boolean;
+}
+
+/** Ce qu'un membre voit d'un autre. Jamais le numéro ni les réglages. */
+export function toProfile(row: MemberRow, photoShown = false) {
+  return {
+    id: row.id,
+    firstName: row.first_name,
+    age: new Date().getUTCFullYear() - row.birth_year,
+    gender: row.gender,
+    maritalStatus: row.marital_status,
+    marriageDelay: row.marriage_delay,
+    occupation: row.occupation,
+    quote: row.quote,
+    practice: row.practice,
+    children: row.children,
+    openToPolygamy: row.open_to_polygamy,
+    familyInformed: row.family_informed,
+    identityVerified: row.identity_verified_at !== null,
+    photoBlurred: row.blur_photo,
+    photoShown: !row.blur_photo || photoShown,
+  };
+}
+
+/** Ce qu'un membre voit de lui-même. */
+export function toSelf(row: MemberRow) {
+  const { photoBlurred: _, photoShown: __, ...profile } = toProfile(row, true);
+  return {
+    ...profile,
+    language: row.language,
+    settings: {
+      blurPhoto: row.blur_photo,
+      discreetAlerts: row.discreet_alerts,
+      hidePresence: row.hide_presence,
+      pause: row.paused,
+    },
+  };
+}

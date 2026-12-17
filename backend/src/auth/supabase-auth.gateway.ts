@@ -1,0 +1,97 @@
+import { HttpStatus, Logger } from '@nestjs/common';
+import { type AuthError, createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { ApiError } from '../common/errors.js';
+import type { Config } from '../config.js';
+import { AuthGateway, type Tokens } from './auth.gateway.js';
+
+/** Supabase Auth : code par SMS, jetons signés par le projet. */
+export class SupabaseAuthGateway extends AuthGateway {
+  private readonly logger = new Logger(SupabaseAuthGateway.name);
+  private readonly issuer: string;
+  private readonly keys: ReturnType<typeof createRemoteJWKSet>;
+  private readonly admin: SupabaseClient;
+
+  constructor(private readonly config: Config) {
+    super();
+    this.issuer = `${config.supabaseUrl}/auth/v1`;
+    this.keys = createRemoteJWKSet(new URL(`${this.issuer}/.well-known/jwks.json`));
+    this.admin = this.client(config.supabaseSecretKey);
+  }
+
+  /** Client sans session conservée : un client partagé mélangerait les membres. */
+  private client(key = this.config.supabasePublishableKey): SupabaseClient {
+    return createClient(this.config.supabaseUrl, key, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+  }
+
+  async sendCode(phone: string): Promise<void> {
+    const { error } = await this.client().auth.signInWithOtp({ phone });
+    if (error) throw this.translate(error, 'sms_unavailable');
+  }
+
+  async verifyCode(phone: string, code: string) {
+    const { data, error } = await this.client().auth.verifyOtp({ phone, token: code, type: 'sms' });
+    if (error) throw this.translate(error, 'invalid_code');
+    if (!data.session || !data.user) {
+      throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'invalid_code');
+    }
+    return { userId: data.user.id, tokens: toTokens(data.session) };
+  }
+
+  async refresh(refreshToken: string): Promise<Tokens> {
+    const { data, error } = await this.client().auth.refreshSession({ refresh_token: refreshToken });
+    if (error) throw this.translate(error, 'unauthorized');
+    if (!data.session) throw new ApiError(HttpStatus.UNAUTHORIZED, 'unauthorized');
+    return toTokens(data.session);
+  }
+
+  async userIdOf(accessToken: string): Promise<string | undefined> {
+    try {
+      const { payload } = await jwtVerify(accessToken, this.keys, {
+        issuer: this.issuer,
+        audience: 'authenticated',
+        algorithms: ['ES256', 'RS256', 'EdDSA'],
+      });
+      return payload.sub;
+    } catch (error) {
+      // Clés injoignables : ce n'est pas la faute du membre.
+      if (isUnreachable(error)) throw error;
+      return undefined;
+    }
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    const { error } = await this.admin.auth.admin.deleteUser(userId);
+    if (error && error.status !== 404) throw error;
+  }
+
+  private translate(error: AuthError, refused: 'sms_unavailable' | 'invalid_code' | 'unauthorized') {
+    const status = error.status ?? 0;
+    if (status === 429) return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'too_many_requests');
+    if (status === 0 || status >= 500 || refused === 'sms_unavailable') {
+      this.logger.error(`Supabase Auth ${status} ${error.code ?? ''} ${error.message}`);
+      return new ApiError(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        refused === 'sms_unavailable' ? 'sms_unavailable' : 'internal',
+      );
+    }
+    return refused === 'unauthorized'
+      ? new ApiError(HttpStatus.UNAUTHORIZED, refused)
+      : new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, refused);
+  }
+}
+
+function isUnreachable(error: unknown): boolean {
+  const code = (error as { code?: string }).code ?? '';
+  return !code.startsWith('ERR_JW') && !code.startsWith('ERR_JOSE') || code === 'ERR_JWKS_TIMEOUT';
+}
+
+function toTokens(session: Session): Tokens {
+  return {
+    accessToken: session.access_token,
+    refreshToken: session.refresh_token,
+    expiresAt: session.expires_at ?? Math.floor(Date.now() / 1000) + session.expires_in,
+  };
+}

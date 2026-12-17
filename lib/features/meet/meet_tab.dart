@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
@@ -19,6 +18,7 @@ import '../../core/widgets/tappable.dart';
 import '../../core/widgets/waveform.dart';
 import '../../domain/profile.dart';
 import '../../state/app_scope.dart';
+import 'swipe_card.dart';
 
 /// Onglet « Rencontrer » : un profil à la fois, trois par jour.
 class MeetTab extends StatelessWidget {
@@ -30,7 +30,8 @@ class MeetTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final proposals = context.app.proposals;
+    final app = context.app;
+    final proposals = app.proposals;
     final profile = forceDone ? null : proposals.current;
     return FillColumn(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
@@ -40,11 +41,20 @@ class MeetTab extends StatelessWidget {
             Expanded(
               child: Headline(
                 profile == null
-                    ? s.seeYouTomorrow(context.app.session.firstName)
+                    ? s.seeYouTomorrow(app.session.firstName)
                     : s.profileCount(proposals.position, proposals.total),
                 size: 30,
               ),
             ),
+            if (proposals.canUndo) ...[
+              IconAction(
+                WarugalIcons.undo,
+                label: s.seeAgain,
+                background: AppColors.white,
+                onTap: () async => app.check(await app.proposals.undo()),
+              ),
+              const SizedBox(width: 8),
+            ],
             const _NotificationsButton(),
           ],
         ),
@@ -63,42 +73,45 @@ class MeetTab extends StatelessWidget {
 class _NotificationsButton extends StatelessWidget {
   const _NotificationsButton();
 
-  static const _count = 2;
-
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      IconAction(
-        WarugalIcons.notifications,
-        label: context.s.notificationsLabel(_count),
-        background: AppColors.white,
-        onTap: () => context.push(Routes.notifications),
-      ),
-      Positioned(
-        right: 5,
-        top: 3,
-        child: IgnorePointer(
-          child: ExcludeSemantics(
-            child: Container(
-              width: 20,
-              height: 20,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.kola,
-                shape: BoxShape.circle,
-              ),
-              child: const AppLabel(
-                '$_count',
-                size: 13,
-                weight: FontWeight.w700,
-                color: AppColors.white,
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final count = app.connected ? app.conversations.unreadCount : 2;
+    return Stack(
+      children: [
+        IconAction(
+          WarugalIcons.notifications,
+          label: context.s.notificationsLabel(count),
+          background: AppColors.white,
+          onTap: () => context.push(Routes.notifications),
+        ),
+        if (count > 0)
+          Positioned(
+            right: 5,
+            top: 3,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.kola,
+                    shape: BoxShape.circle,
+                  ),
+                  child: AppLabel(
+                    '$count',
+                    size: 13,
+                    weight: FontWeight.w700,
+                    color: AppColors.white,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _DoneForToday extends StatelessWidget {
@@ -139,18 +152,41 @@ class _ProposalView extends StatefulWidget {
 }
 
 class _ProposalViewState extends State<_ProposalView> {
-  static const _exit = Duration(milliseconds: 320);
+  /// La carte ne montre qu'une fois, par ouverture de l'app, qu'elle glisse.
+  static bool _hinted = false;
 
-  bool _leaving = false;
+  final _card = GlobalKey<SwipeCardState>();
+  bool _showHint = false;
   bool _playing = false;
   Timer? _timer;
 
-  void _pass() {
-    if (_leaving) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      return context.app.proposals.next();
+  /// La carte était déjà visible sous la précédente : elle n'apparaît pas une
+  /// seconde fois.
+  bool _wasBehind = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _showHint = !_hinted;
+    _hinted = true;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _wasBehind = context.app.proposals.canUndo;
+  }
+
+  Future<void> _answer(Swipe swipe) async {
+    final app = context.app;
+    switch (swipe) {
+      case Swipe.pass:
+        app.check(await app.proposals.pass());
+      case Swipe.interest:
+        // Au retour, si l'intérêt est annulé, la carte reprend sa place.
+        await Navigator.of(context)
+            .pushNamed(Routes.interestSent, arguments: widget.profile.id);
     }
-    setState(() => _leaving = true);
   }
 
   void _toggleVoice() {
@@ -172,33 +208,46 @@ class _ProposalViewState extends State<_ProposalView> {
   Widget build(BuildContext context) {
     final s = context.s;
     final profile = widget.profile;
+    final card = _ProposalCard(
+      profile: profile,
+      playing: _playing,
+      onPlay: _toggleVoice,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 340),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: _leaving ? 1 : 0),
-              duration: _exit,
-              curve: Curves.easeIn,
-              onEnd: () {
-                if (_leaving) context.app.proposals.next();
-              },
-              builder: (context, t, child) => Transform.translate(
-                offset: Offset(-420 * t, 0),
-                child: Transform.rotate(
-                  angle: -8 * math.pi / 180 * t,
-                  child: Opacity(opacity: 1 - t, child: child),
+            child: Semantics(
+              hint: s.swipeHint,
+              child: SwipeCard(
+                key: _card,
+                showHint: _showHint,
+                onSwiped: _answer,
+                behind: (context) {
+                  final next = context.app.proposals.upcoming;
+                  return next == null
+                      ? const _LastCard()
+                      : _ProposalCard(
+                          profile: next,
+                          playing: false,
+                          onPlay: () {},
+                        );
+                },
+                passStamp: _Stamp(
+                  s.pass,
+                  icon: WarugalIcons.close,
+                  background: AppColors.white,
+                  foreground: AppColors.indigo,
                 ),
-              ),
-              child: PopIn(
-                seconds: 0.4,
-                child: _ProposalCard(
-                  profile: profile,
-                  playing: _playing,
-                  onPlay: _toggleVoice,
+                interestStamp: _Stamp(
+                  s.interested,
+                  icon: WarugalIcons.interest,
+                  background: AppColors.kola,
+                  foreground: AppColors.white,
                 ),
+                child: _wasBehind ? card : PopIn(seconds: 0.4, child: card),
               ),
             ),
           ),
@@ -209,7 +258,7 @@ class _ProposalViewState extends State<_ProposalView> {
             Expanded(
               flex: 137,
               child: Tappable(
-                onTap: _pass,
+                onTap: () => _card.currentState?.leave(Swipe.pass),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 68),
                   alignment: Alignment.center,
@@ -237,6 +286,52 @@ class _ProposalViewState extends State<_ProposalView> {
       ],
     );
   }
+}
+
+/// Étiquette posée sur la carte pendant qu'elle glisse.
+class _Stamp extends StatelessWidget {
+  const _Stamp(
+    this.text, {
+    required this.icon,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String text;
+  final WarugalIconData icon;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppIcon(icon, size: 28, color: foreground, accent: AppColors.saffron),
+        const SizedBox(width: 10),
+        AppLabel(text, size: 20, weight: FontWeight.w700, color: foreground),
+      ],
+    ),
+  );
+}
+
+/// Sous le dernier profil du jour : le pagne, il n'y a plus personne.
+class _LastCard extends StatelessWidget {
+  const _LastCard();
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: const ColoredBox(
+      color: AppColors.saffron,
+      child: Center(child: AppIcon(WarugalIcons.compatibility, size: 96)),
+    ),
+  );
 }
 
 /// « Ça m'intéresse ».
@@ -340,17 +435,18 @@ class _ProposalCard extends StatelessWidget {
                   ),
                   if (hidden)
                     const Positioned(left: 16, top: 16, child: BlurredTag()),
-                  Positioned(
-                    left: 16,
-                    bottom: 16,
-                    child: _VoiceButton(
-                      playing: playing,
-                      onTap: onPlay,
-                      gender: profile.gender,
-                      compact:
-                          MediaQuery.sizeOf(context).height < _compactBelow,
+                  if (profile.voiceSeconds > 0)
+                    Positioned(
+                      left: 16,
+                      bottom: 16,
+                      child: _VoiceButton(
+                        playing: playing,
+                        onTap: onPlay,
+                        gender: profile.gender,
+                        compact:
+                            MediaQuery.sizeOf(context).height < _compactBelow,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -373,24 +469,27 @@ class _ProposalCard extends StatelessWidget {
                             color: AppColors.white,
                           ),
                         ),
-                        Semantics(
-                          label: s.verifiedId,
-                          child: const AppIcon(
-                            WarugalIcons.verifiedId,
-                            size: 30,
-                            color: AppColors.white,
-                            accent: AppColors.kolaLight,
+                        if (profile.identityVerified)
+                          Semantics(
+                            label: s.verifiedId,
+                            child: const AppIcon(
+                              WarugalIcons.verifiedId,
+                              size: 30,
+                              color: AppColors.white,
+                              accent: AppColors.kolaLight,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    AppLabel(
-                      profile.occupation.of(language),
-                      size: 18,
-                      color: AppColors.white,
-                    ),
-                    const SizedBox(height: 4),
+                    if (profile.occupation case final occupation?) ...[
+                      AppLabel(
+                        occupation.of(language),
+                        size: 18,
+                        color: AppColors.white,
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     AppLabel(
                       profile.highlight.of(language),
                       size: 18,

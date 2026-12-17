@@ -77,8 +77,23 @@ class GenderScreen extends StatelessWidget {
   }
 }
 
-class NameScreen extends StatelessWidget {
+class NameScreen extends StatefulWidget {
   const NameScreen({super.key});
+
+  @override
+  State<NameScreen> createState() => _NameScreenState();
+}
+
+class _NameScreenState extends State<NameScreen> {
+  String? _error;
+
+  void _next() {
+    final app = context.app;
+    if (app.connected && !app.session.hasFirstName) {
+      return setState(() => _error = context.s.firstNameNeeded);
+    }
+    context.push(Routes.status);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +122,11 @@ class NameScreen extends StatelessWidget {
           autofillHints: const [AutofillHints.givenName],
           capitalization: TextCapitalization.words,
           formatters: [LengthLimitingTextInputFormatter(24)],
-          onChanged: session.setFirstName,
+          error: _error,
+          onChanged: (text) {
+            _error = null;
+            session.setFirstName(text);
+          },
         ),
         const SizedBox(height: 24),
         AppLabel(s.age, weight: FontWeight.w600),
@@ -144,9 +163,7 @@ class NameScreen extends StatelessWidget {
           ),
         ),
       ],
-      actions: [
-        PrimaryButton(s.next, onTap: () => context.push(Routes.status)),
-      ],
+      actions: [PrimaryButton(s.next, onTap: _next)],
     );
   }
 }
@@ -199,7 +216,10 @@ class DelayScreen extends StatelessWidget {
           order: delay.index,
           onTap: () {
             context.app.session.setDelay(delay);
-            context.push(Routes.voiceIntro);
+            // La voix n'est pas encore envoyée au serveur.
+            context.push(
+              context.app.connected ? Routes.photo : Routes.voiceIntro,
+            );
           },
         );
     return QuestionPage(

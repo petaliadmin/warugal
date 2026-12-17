@@ -6,7 +6,7 @@ import '../theme/app_text.dart';
 import 'app_label.dart';
 
 /// Grand champ de saisie étiqueté des écrans d'inscription.
-class BigField extends StatelessWidget {
+class BigField extends StatefulWidget {
   const BigField({
     super.key,
     required this.label,
@@ -22,6 +22,8 @@ class BigField extends StatelessWidget {
     this.letterSpacing,
     this.centered = false,
     this.capitalization = TextCapitalization.none,
+    this.leading,
+    this.error,
   });
 
   final String label;
@@ -38,8 +40,44 @@ class BigField extends StatelessWidget {
   final bool centered;
   final TextCapitalization capitalization;
 
+  /// Élément collé au bord gauche, dans le cadre.
+  final Widget? leading;
+
+  /// Ce qui ne va pas dans la saisie.
+  final String? error;
+
+  @override
+  State<BigField> createState() => _BigFieldState();
+}
+
+class _BigFieldState extends State<BigField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final BigField(
+      :label,
+      :hint,
+      :controller,
+      :onChanged,
+      :onSubmitted,
+      :keyboardType,
+      :autofillHints,
+      :formatters,
+      :height,
+      :fontSize,
+      :letterSpacing,
+      :centered,
+      :capitalization,
+      :leading,
+      :error,
+    ) = widget;
     final style = AppText.body(
       size: fontSize,
       weight: FontWeight.w600,
@@ -52,35 +90,76 @@ class BigField extends StatelessWidget {
         const SizedBox(height: 8),
         Container(
           height: height,
-          alignment: Alignment.center,
-          padding: EdgeInsets.only(left: centered ? 40 : 18, right: 18),
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.indigo, width: 2),
+            border: Border.all(
+              color: error == null ? AppColors.indigo : AppColors.kola,
+              width: 2,
+            ),
           ),
-          child: Semantics(
-            label: label,
-            child: Material(
-              type: MaterialType.transparency,
-              child: TextField(
-                controller: controller,
-                onChanged: onChanged,
-                onSubmitted: onSubmitted,
-                keyboardType: keyboardType,
-                autofillHints: autofillHints,
-                inputFormatters: formatters,
-                textCapitalization: capitalization,
-                textAlign: centered ? TextAlign.center : TextAlign.start,
-                style: style,
-                decoration: InputDecoration.collapsed(
-                  hintText: hint,
-                  hintStyle: style.copyWith(color: AppColors.placeholder),
+          child: _withLeading(
+            Semantics(
+              label: label,
+              child: Material(
+                type: MaterialType.transparency,
+                child: TextField(
+                  controller: controller,
+                  focusNode: _focus,
+                  onChanged: onChanged,
+                  onSubmitted: onSubmitted,
+                  keyboardType: keyboardType,
+                  autofillHints: autofillHints,
+                  inputFormatters: formatters,
+                  textCapitalization: capitalization,
+                  textAlign: centered ? TextAlign.center : TextAlign.start,
+                  style: style,
+                  decoration: InputDecoration.collapsed(
+                    hintText: hint,
+                    hintStyle: style.copyWith(color: AppColors.placeholder),
+                  ),
                 ),
               ),
             ),
           ),
         ),
+        if (error case final error?) ...[
+          const SizedBox(height: 8),
+          AppLabel(
+            error,
+            weight: FontWeight.w600,
+            color: AppColors.kola,
+            liveRegion: true,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _withLeading(Widget input) {
+    final BigField(:leading, :centered, :letterSpacing) = widget;
+    // Équilibre l'espace ajouté après le dernier chiffre d'un code.
+    final left = centered ? 18 + (letterSpacing ?? 0.0) : 18.0;
+    // Tout le cadre ouvre le clavier, pas seulement la ligne de texte.
+    final area = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: _focus.requestFocus,
+      child: Container(
+        alignment: Alignment.center,
+        padding: EdgeInsets.only(
+          left: leading == null ? left : 12,
+          right: leading == null ? 18 : 8,
+        ),
+        child: input,
+      ),
+    );
+    if (leading == null) return area;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        leading,
+        Expanded(child: area),
       ],
     );
   }

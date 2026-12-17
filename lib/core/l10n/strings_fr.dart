@@ -56,7 +56,7 @@ class StringsFr extends Strings {
   @override
   String get codeBody => 'Il se remplit tout seul à l’arrivée du SMS.';
   @override
-  String get codeLabel => 'Code à 4 chiffres';
+  String get codeLabel => 'Code à 6 chiffres';
   @override
   String get resendCode => 'Renvoyer le code';
   @override
@@ -617,8 +617,7 @@ class StringsFr extends Strings {
   @override
   String photoShownTitle(String name) => '$name vous montre sa photo';
   @override
-  String get photoShownBody =>
-      'Elle reste floue pour les autres. Les captures d’écran sont bloquées.';
+  String get photoShownBody => 'Elle reste floue pour les autres membres.';
   @override
   String showMineTitle(String name) => 'Montrer votre photo à $name\u00a0?';
   @override
@@ -627,4 +626,79 @@ class StringsFr extends Strings {
   String mineShownTitle(String name) => '$name voit votre photo';
   @override
   String get showMine => 'Montrer ma photo';
+
+  @override
+  String get chooseCountry => 'Choisir le pays';
+  @override
+  String get searchCountry => 'Pays ou indicatif';
+  @override
+  String get oftenChosen => 'Souvent choisis';
+  @override
+  String get allCountriesLabel => 'Tous les pays';
+  @override
+  String get noCountryFound =>
+      'Aucun pays trouvé. Essayez l’indicatif, par exemple 221.';
+  @override
+  String countryButton(String name, String dialCode) =>
+      'Pays\u00a0: $name, +$dialCode. Changer';
+  @override
+  String phoneIssue(PhoneIssue issue, String country) => switch (issue) {
+    PhoneIssue.empty => 'Écrivez votre numéro de téléphone.',
+    PhoneIssue.tooShort => 'Il manque des chiffres.',
+    PhoneIssue.notMobile => 'Ce n’est pas un numéro de mobile ($country).',
+  };
+  @override
+  String codeSentTo(String phone) => 'Envoyé au $phone';
+  @override
+  String get codeIncomplete => 'Le code a 6 chiffres.';
+  @override
+  String resendIn(int seconds) => 'Renvoyer le code dans $seconds s';
+  @override
+  String failure(Failure failure) => switch (failure) {
+    Failure.offline => 'Pas de réseau. Réessayez dans un instant.',
+    Failure.invalidPhone => 'Ce numéro de mobile n’existe pas.',
+    Failure.countryNotSupported =>
+      'Nous n’envoyons pas encore de SMS dans ce pays.',
+    Failure.invalidCode => 'Ce code n’est pas bon, ou il a expiré.',
+    Failure.tooManyRequests => 'Trop d’essais. Attendez quelques minutes.',
+    Failure.smsUnavailable => 'Le SMS n’est pas parti. Réessayez.',
+    Failure.signedOut => 'Reconnectez-vous avec votre numéro.',
+    Failure.profileRequired => 'Terminez d’abord votre inscription.',
+    Failure.identityRequired => 'Votre identité doit d’abord être vérifiée.',
+    Failure.tooManyExchanges =>
+      'Vous parlez déjà à deux personnes. C’est le maximum.',
+    Failure.alreadyExtended => 'Le délai a déjà été prolongé une fois.',
+    Failure.exchangeClosed => 'Cet échange est terminé.',
+    Failure.unknown => 'Quelque chose n’a pas marché. Réessayez.',
+  };
+  @override
+  String get unreachable => 'Pas de réseau';
+  @override
+  String get unreachableBody =>
+      'Vos profils et vos messages apparaîtront dès son retour.';
+  @override
+  String get retry => 'Réessayer';
+  @override
+  String get seeAgain => 'Revoir le profil passé';
+  @override
+  String get swipeHint =>
+      'Glissez la carte\u00a0: à droite si ça vous intéresse, à gauche pour passer.';
+  @override
+  String get confirmDelete => 'Touchez encore\u00a0: tout sera effacé';
+  @override
+  String closedBy(String name) => '$name a mis fin à l’échange.';
+  @override
+  String asksPhoto(String name) => '$name aimerait voir votre photo';
+  @override
+  String waitingAgreement(String name) =>
+      'Vous avez dit oui. $name doit encore accepter.';
+  @override
+  String partnerAgreed(String name) =>
+      '$name est d’accord pour l’étape suivante.';
+  @override
+  String get firstNameNeeded => 'Écrivez votre prénom.';
+  @override
+  String get newMessage => 'Nouveau message';
+  @override
+  String get noNews => 'Rien de neuf pour l’instant.';
 }

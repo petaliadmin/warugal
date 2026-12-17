@@ -17,6 +17,34 @@ env:
   FLUTTER_VERSION: 3.50.3
 
 jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      - run: docker build -t warugal-api .
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -36,8 +64,11 @@ jobs:
       - run: flutter test
       - name: Construire l'APK
         # Deux essais : un outil Android arrive parfois corrompu.
+        env:
+          # Vide : l'APK utilise les données fictives.
+          API_URL: ${{ vars.API_URL }}
         run: |
-          build() { flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"; }
+          build() { flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define=API_URL="$API_URL"; }
           build || { echo "::warning::Échec, deuxième essai"; build; }
       - uses: actions/upload-artifact@v5
         with:

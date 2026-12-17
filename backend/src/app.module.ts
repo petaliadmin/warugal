@@ -1,0 +1,49 @@
+import { type DynamicModule, Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuthController } from './auth/auth.controller.js';
+import { AuthGateway } from './auth/auth.gateway.js';
+import { AuthGuard } from './auth/auth.guard.js';
+import { LocalAuthGateway } from './auth/local-auth.gateway.js';
+import { SupabaseAuthGateway } from './auth/supabase-auth.gateway.js';
+import { ErrorFilter } from './common/errors.js';
+import { CONFIG, type Config } from './config.js';
+import { Database } from './db/database.js';
+import { ExchangesController } from './exchanges/exchanges.controller.js';
+import { ExchangesService } from './exchanges/exchanges.service.js';
+import { HealthController } from './health.controller.js';
+import { MembersController } from './members/members.controller.js';
+import { MembersService } from './members/members.service.js';
+import { ProposalsController } from './proposals/proposals.controller.js';
+import { ProposalsService } from './proposals/proposals.service.js';
+import { ReportsController } from './reports/reports.controller.js';
+
+/** Monolithe modulaire : un dossier par domaine, une seule application. */
+@Module({})
+export class AppModule {
+  static with(config: Config): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [ThrottlerModule.forRoot([{ limit: 120, ttl: 60_000 }])],
+      controllers: [
+        HealthController, AuthController, MembersController,
+        ProposalsController, ExchangesController, ReportsController,
+      ],
+      providers: [
+        { provide: CONFIG, useValue: config },
+        Database,
+        {
+          provide: AuthGateway,
+          inject: [Database],
+          useFactory: (db: Database) =>
+            config.authMode === 'local' ? new LocalAuthGateway(db) : new SupabaseAuthGateway(config),
+        },
+        MembersService, ProposalsService, ExchangesService,
+        { provide: APP_FILTER, useClass: ErrorFilter },
+        // Le débit d'abord : un flot de faux jetons ne coûte alors presque rien.
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
+      ],
+    };
+  }
+}

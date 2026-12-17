@@ -1,4 +1,6 @@
+import '../../domain/failure.dart';
 import '../../domain/localized.dart';
+import '../../domain/phone/phone_number.dart';
 import '../../domain/profile.dart';
 
 part 'strings_en.dart';
@@ -284,4 +286,29 @@ abstract class Strings {
   String get showMineBody;
   String mineShownTitle(String name);
   String get showMine;
+
+  String get chooseCountry;
+  String get searchCountry;
+  String get oftenChosen;
+  String get allCountriesLabel;
+  String get noCountryFound;
+  String countryButton(String name, String dialCode);
+  String phoneIssue(PhoneIssue issue, String country);
+  String codeSentTo(String phone);
+  String get codeIncomplete;
+  String resendIn(int seconds);
+  String failure(Failure failure);
+  String get unreachable;
+  String get unreachableBody;
+  String get retry;
+  String get seeAgain;
+  String get swipeHint;
+  String get confirmDelete;
+  String closedBy(String name);
+  String asksPhoto(String name);
+  String waitingAgreement(String name);
+  String partnerAgreed(String name);
+  String get firstNameNeeded;
+  String get newMessage;
+  String get noNews;
 }

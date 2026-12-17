@@ -22,16 +22,17 @@ class Profile {
     required this.age,
     required this.gender,
     required this.portrait,
-    required this.occupation,
+    this.occupation,
     required this.highlight,
-    required this.quote,
-    required this.practice,
+    this.quote,
+    this.practice,
     this.status = MaritalStatus.never,
     this.delay = MarriageDelay.withinYear,
     this.children = 0,
     this.openToPolygamy = false,
     this.familyInformed = true,
     this.voiceSeconds = 28,
+    this.identityVerified = true,
     this.photoBlurred = false,
   });
 
@@ -40,18 +41,23 @@ class Profile {
   final int age;
   final Gender gender;
   final PortraitId portrait;
-  final Localized occupation;
+
+  // Nuls tant que la personne ne les a pas renseignés.
+  final Localized? occupation;
 
   /// Ce qui rapproche ce profil du membre.
   final Localized highlight;
-  final Localized quote;
-  final Localized practice;
+  final Localized? quote;
+  final Localized? practice;
   final MaritalStatus status;
   final MarriageDelay delay;
-  final int children;
-  final bool openToPolygamy;
-  final bool familyInformed;
+  final int? children;
+  final bool? openToPolygamy;
+  final bool? familyInformed;
+
+  /// Durée de la présentation vocale ; zéro s'il n'y en a pas.
   final int voiceSeconds;
+  final bool identityVerified;
 
   /// Cette personne a choisi de flouter sa photo. Visible par défaut.
   final bool photoBlurred;

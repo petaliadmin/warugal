@@ -18,8 +18,28 @@ import '../../core/widgets/portrait.dart';
 import '../../state/app_scope.dart';
 
 /// Intérêt envoyé : la moitié du pagne est tissée.
-class InterestSentScreen extends StatelessWidget {
+class InterestSentScreen extends StatefulWidget {
   const InterestSentScreen({super.key});
+
+  @override
+  State<InterestSentScreen> createState() => _InterestSentScreenState();
+}
+
+class _InterestSentScreenState extends State<InterestSentScreen> {
+  bool _busy = false;
+
+  /// L'intérêt ne part qu'ici : annuler avant n'avertit personne.
+  Future<void> _send(String id) async {
+    final app = context.app;
+    setState(() => _busy = true);
+    final (:failure, :matched) = await app.proposals.sendInterest(id);
+    if (matched) await app.conversations.refresh();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!app.check(failure)) return;
+    context.goHome(Routes.meet);
+    if (matched) context.push(Routes.bothSaidYes, arguments: id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,10 +57,8 @@ class InterestSentScreen extends StatelessWidget {
           s.next,
           background: AppColors.saffron,
           foreground: AppColors.indigo,
-          onTap: () {
-            context.app.proposals.next();
-            context.goHome(Routes.meet);
-          },
+          busy: _busy,
+          onTap: () => _send(profile.id),
         ),
         TextAction(
           s.cancelInterest,
@@ -61,6 +79,7 @@ class NotificationsScreen extends StatelessWidget {
     final partner = context.app.conversations.items.firstOrNull?.partner;
     Widget icon(WarugalIconData data) =>
         SizedBox(width: 56, child: Center(child: AppIcon(data, size: 34)));
+    if (context.app.connected) return const _News();
     return DetailPage(
       title: s.newsTitle,
       body: [
@@ -103,6 +122,44 @@ class NotificationsScreen extends StatelessWidget {
         ),
       ],
       footer: [AppLabel.muted(s.twoReminders, align: TextAlign.center)],
+    );
+  }
+}
+
+/// Nouveautés réelles : messages non lus et demandes de photo.
+class _News extends StatelessWidget {
+  const _News();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final app = context.app;
+    final items = app.conversations.items;
+    final tiles = [
+      for (final c in items) ...[
+        if (c.partnerAsksPhoto)
+          (c, s.asksPhoto(c.partner.firstName), Routes.unveil),
+        if (c.unread) (c, s.newMessage, Routes.conversation),
+      ],
+    ];
+    return DetailPage(
+      title: s.newsTitle,
+      body: [
+        if (tiles.isEmpty) AppLabel.muted(s.noNews),
+        for (final (i, (c, detail, route)) in tiles.indexed)
+          NewsTile(
+            leading: Avatar(
+              c.partner.portrait.style,
+              blur: c.partnerPhotoHidden ? 4 : 0,
+            ),
+            title: c.partner.firstName,
+            detail: detail,
+            time: c.lastActivity.of(app.session.language),
+            order: i,
+            highlighted: true,
+            onTap: () => context.push(route, arguments: c.id),
+          ),
+      ],
     );
   }
 }

@@ -49,7 +49,7 @@ class StringsEn extends Strings {
   @override
   String get codeBody => 'It fills in by itself when the text arrives.';
   @override
-  String get codeLabel => '4-digit code';
+  String get codeLabel => '6-digit code';
   @override
   String get resendCode => 'Send the code again';
   @override
@@ -608,8 +608,7 @@ class StringsEn extends Strings {
   @override
   String photoShownTitle(String name) => '$name shows you the photo';
   @override
-  String get photoShownBody =>
-      'It stays blurred for everyone else. Screenshots are blocked.';
+  String get photoShownBody => 'It stays blurred for other members.';
   @override
   String showMineTitle(String name) => 'Show your photo to $name?';
   @override
@@ -618,4 +617,76 @@ class StringsEn extends Strings {
   String mineShownTitle(String name) => '$name can see your photo';
   @override
   String get showMine => 'Show my photo';
+
+  @override
+  String get chooseCountry => 'Choose your country';
+  @override
+  String get searchCountry => 'Country or code';
+  @override
+  String get oftenChosen => 'Often chosen';
+  @override
+  String get allCountriesLabel => 'All countries';
+  @override
+  String get noCountryFound =>
+      'No country found. Try the code, for example 221.';
+  @override
+  String countryButton(String name, String dialCode) =>
+      'Country: $name, +$dialCode. Change';
+  @override
+  String phoneIssue(PhoneIssue issue, String country) => switch (issue) {
+    PhoneIssue.empty => 'Enter your phone number.',
+    PhoneIssue.tooShort => 'Some digits are missing.',
+    PhoneIssue.notMobile => 'This is not a mobile number ($country).',
+  };
+  @override
+  String codeSentTo(String phone) => 'Sent to $phone';
+  @override
+  String get codeIncomplete => 'The code has 6 digits.';
+  @override
+  String resendIn(int seconds) => 'Send the code again in $seconds s';
+  @override
+  String failure(Failure failure) => switch (failure) {
+    Failure.offline => 'No network. Try again in a moment.',
+    Failure.invalidPhone => 'This mobile number does not exist.',
+    Failure.countryNotSupported => 'We do not send texts to this country yet.',
+    Failure.invalidCode => 'This code is wrong, or it has expired.',
+    Failure.tooManyRequests => 'Too many attempts. Wait a few minutes.',
+    Failure.smsUnavailable => 'The text was not sent. Try again.',
+    Failure.signedOut => 'Sign in again with your number.',
+    Failure.profileRequired => 'Finish signing up first.',
+    Failure.identityRequired => 'Your identity must be verified first.',
+    Failure.tooManyExchanges =>
+      'You are already talking to two people. That is the maximum.',
+    Failure.alreadyExtended => 'The time was already extended once.',
+    Failure.exchangeClosed => 'This conversation is over.',
+    Failure.unknown => 'Something went wrong. Try again.',
+  };
+  @override
+  String get unreachable => 'No network';
+  @override
+  String get unreachableBody =>
+      'Your profiles and messages will appear when it returns.';
+  @override
+  String get retry => 'Try again';
+  @override
+  String get seeAgain => 'See the passed profile again';
+  @override
+  String get swipeHint => 'Slide the card: right if interested, left to pass.';
+  @override
+  String get confirmDelete => 'Tap again: everything will be erased';
+  @override
+  String closedBy(String name) => '$name ended the conversation.';
+  @override
+  String asksPhoto(String name) => '$name would like to see your photo';
+  @override
+  String waitingAgreement(String name) =>
+      'You said yes. $name has yet to agree.';
+  @override
+  String partnerAgreed(String name) => '$name agrees to the next step.';
+  @override
+  String get firstNameNeeded => 'Enter your first name.';
+  @override
+  String get newMessage => 'New message';
+  @override
+  String get noNews => 'Nothing new for now.';
 }

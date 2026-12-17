@@ -21,11 +21,15 @@ class Composer extends StatefulWidget {
     required this.onText,
     required this.onVoice,
     required this.onIdeas,
+    this.voice = true,
   });
 
   final ValueChanged<String> onText;
   final ValueChanged<int> onVoice;
   final VoidCallback onIdeas;
+
+  /// Les messages vocaux sont disponibles.
+  final bool voice;
 
   static const maxVoiceSeconds = 120;
 
@@ -142,7 +146,8 @@ class _ComposerState extends State<Composer> {
               const SizedBox(width: 10),
               ValueListenableBuilder(
                 valueListenable: _controller,
-                builder: (context, value, _) => value.text.trim().isEmpty
+                builder: (context, value, _) =>
+                    widget.voice && value.text.trim().isEmpty
                     ? _speakButton(context)
                     : _sendButton(context),
               ),

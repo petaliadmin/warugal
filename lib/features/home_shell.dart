@@ -4,6 +4,8 @@ import '../core/painting/app_icon.dart';
 import '../core/router/routes.dart';
 import '../core/theme/app_colors.dart';
 import '../core/widgets/app_label.dart';
+import '../core/widgets/buttons.dart';
+import '../core/widgets/headline.dart';
 import '../core/widgets/pages.dart';
 import '../core/widgets/tappable.dart';
 import '../state/app_scope.dart';
@@ -42,6 +44,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final app = context.app;
+    if (app.connected && !app.proposals.loaded) return const _Unreachable();
     final items = [
       (WarugalIcons.proposals, s.tabMeet),
       (WarugalIcons.exchange, s.tabMessages),
@@ -68,6 +72,50 @@ class _HomeShellState extends State<HomeShell> {
             index: _index,
             onChanged: (index) => setState(() => _index = index),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rien n'a encore pu être chargé : pas de réseau à l'ouverture.
+class _Unreachable extends StatefulWidget {
+  const _Unreachable();
+
+  @override
+  State<_Unreachable> createState() => _UnreachableState();
+}
+
+class _UnreachableState extends State<_Unreachable> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    final app = context.app;
+    setState(() => _busy = true);
+    final failure = await app.reloadProposals();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    app.check(failure);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return AppPage(
+      child: FillColumn(
+        padding: const EdgeInsets.fromLTRB(24, 120, 24, 28),
+        children: [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: AppIcon(WarugalIcons.offline, size: 80),
+          ),
+          const SizedBox(height: 18),
+          Headline(s.unreachable),
+          const SizedBox(height: 10),
+          AppLabel.muted(s.unreachableBody),
+          const Spacer(),
+          const SizedBox(height: 16),
+          PrimaryButton(s.retry, busy: _busy, onTap: _retry),
         ],
       ),
     );

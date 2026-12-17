@@ -1,0 +1,351 @@
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, beforeEach, test } from 'node:test';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import pg from 'pg';
+import { prepareLocal } from '../dev/migrate.js';
+import { readConfig } from '../src/config.js';
+import { createApp } from '../src/create-app.js';
+
+const admin = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
+const name = `warugal_test_${process.pid}`;
+const databaseUrl = Object.assign(new URL(admin), { pathname: `/${name}` }).toString();
+
+let app: NestExpressApplication;
+let base: string;
+let db: pg.Pool;
+
+async function runAdmin(sql: string) {
+  const client = new pg.Client({ connectionString: admin });
+  await client.connect();
+  await client.query(sql);
+  await client.end();
+}
+
+before(async () => {
+  await runAdmin(`create database ${name}`);
+  await prepareLocal(databaseUrl, false);
+  db = new pg.Pool({ connectionString: databaseUrl });
+  app = await createApp(
+    readConfig({ DATABASE_URL: databaseUrl, AUTH_MODE: 'local', SMS_COUNTRIES: 'SN,FR', TRUST_PROXY: '1' }),
+    true,
+  );
+  await app.listen(0, '127.0.0.1');
+  base = `${await app.getUrl()}/v1`;
+});
+
+after(async () => {
+  await app?.close();
+  await db?.end();
+  await runAdmin(`drop database if exists ${name} with (force)`);
+});
+
+beforeEach(() => db.query('truncate auth.users cascade; truncate app.reports'));
+
+interface Answer { status: number; body: any }
+let requests = 0;
+
+async function call(method: string, path: string, body?: unknown, token?: string): Promise<Answer> {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      // Une adresse par appel : la limite de débit a son propre test.
+      'x-forwarded-for': `10.0.${(requests >> 8) & 255}.${requests++ & 255}`,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : undefined };
+}
+
+class Member {
+  private constructor(readonly id: string, readonly token: string) {}
+
+  private static next = 1_000_000;
+
+  static async join(firstName: string, gender: 'woman' | 'man', extra: object = {}, verified = true) {
+    const phone = `+22177${Member.next++}`;
+    const { body } = await call('POST', '/auth/verify', { phone, code: '123456' });
+    const token = body.accessToken as string;
+    const me = await call('PUT', '/me', {
+      firstName, gender, age: 30, maritalStatus: 'never', marriageDelay: 'within_year', language: 'fr', ...extra,
+    }, token);
+    assert.equal(me.status, 200, JSON.stringify(me.body));
+    if (verified) await db.query('update app.members set identity_verified_at = now() where id = $1', [me.body.id]);
+    return new Member(me.body.id, token);
+  }
+
+  call(method: string, path: string, body?: unknown) {
+    return call(method, path, body, this.token);
+  }
+
+  async today() {
+    const { status, body } = await this.call('GET', '/proposals/today');
+    assert.equal(status, 200);
+    return body.items as any[];
+  }
+
+  async exchange() {
+    return (await this.call('GET', '/exchanges')).body[0];
+  }
+}
+
+async function match(woman: Member, man: Member): Promise<string> {
+  await Promise.all([woman.today(), man.today()]);
+  assert.equal((await woman.call('POST', `/proposals/${man.id}/interest`)).body.status, 'sent');
+  const { body } = await man.call('POST', `/proposals/${woman.id}/interest`);
+  assert.equal(body.status, 'matched');
+  return body.exchangeId;
+}
+
+test('le numéro est validé avant tout envoi de SMS', async () => {
+  const send = (phone: unknown) => call('POST', '/auth/code', { phone });
+  assert.equal((await send('+221771234567')).status, 204);
+  assert.equal((await send('+33612345678')).status, 204);
+  assert.equal((await send('771234567')).body.code, 'invalid_request');
+  assert.equal((await send(221771234567)).body.code, 'invalid_request');
+  assert.equal((await send('+221338210000')).body.code, 'invalid_phone', 'fixe');
+  assert.equal((await send('+22177123456')).body.code, 'invalid_phone', 'trop court');
+  assert.equal((await send('+12015550123')).body.code, 'country_not_supported');
+});
+
+test('connexion : code faux refusé, jeton exigé, renouvellement', async () => {
+  const phone = '+221771234567';
+  assert.equal((await call('POST', '/auth/verify', { phone, code: '000000' })).body.code, 'invalid_code');
+  assert.equal((await call('POST', '/auth/verify', { phone, code: '1234' })).status, 400);
+  const { body } = await call('POST', '/auth/verify', { phone, code: '123456' });
+  assert.equal(body.hasProfile, false);
+  assert.equal((await call('GET', '/me')).status, 401);
+  assert.equal((await call('GET', '/me', undefined, 'faux')).status, 401);
+  assert.equal((await call('GET', '/me', undefined, body.refreshToken)).status, 401);
+  assert.equal((await call('GET', '/me', undefined, body.accessToken)).body.code, 'profile_required');
+  const renewed = await call('POST', '/auth/refresh', { refreshToken: body.refreshToken });
+  assert.equal(renewed.status, 200);
+  assert.equal((await call('POST', '/auth/refresh', { refreshToken: body.accessToken })).status, 401);
+});
+
+test('le profil refuse les mineurs et les champs inconnus', async () => {
+  const { body } = await call('POST', '/auth/verify', { phone: '+221771234568', code: '123456' });
+  const profile = {
+    firstName: ' Awa ', gender: 'woman', age: 28, maritalStatus: 'never', marriageDelay: 'asap', language: 'fr',
+  };
+  const save = (change: object) => call('PUT', '/me', { ...profile, ...change }, body.accessToken);
+  assert.equal((await save({ age: 17 })).status, 400);
+  assert.equal((await save({ firstName: '   ' })).status, 400);
+  assert.equal((await save({ identityVerified: true })).status, 400);
+  const saved = await save({});
+  assert.equal(saved.body.firstName, 'Awa');
+  assert.equal(saved.body.age, 28);
+  assert.equal(saved.body.identityVerified, false);
+  assert.equal(saved.body.settings.blurPhoto, false, 'photo visible par défaut');
+  assert.equal((await save({ gender: 'man' })).body.gender, 'woman', 'le genre ne change plus');
+});
+
+test('trois profils par jour, du bon genre, et les mêmes toute la journée', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  for (const name of ['Ali', 'Badou', 'Cheikh', 'Demba']) await Member.join(name, 'man');
+  await Member.join('Khady', 'woman');
+  await Member.join('Nouveau', 'man', {}, false);
+  const paused = await Member.join('Pause', 'man');
+  await paused.call('PATCH', '/me/settings', { pause: true });
+
+  const [first, second] = await Promise.all([awa.today(), awa.today()]);
+  assert.equal(first.length, 3);
+  assert.deepEqual(first, second, 'deux appels simultanés donnent la même liste');
+  for (const item of first) {
+    assert.equal(item.profile.gender, 'man');
+    assert.ok(!['Nouveau', 'Pause'].includes(item.profile.firstName));
+    assert.ok(!('phone' in item.profile) && !('settings' in item.profile));
+  }
+  assert.equal((await awa.call('POST', `/proposals/${first[0].profile.id}/pass`)).status, 204);
+  const later = await awa.today();
+  assert.equal(later.length, 3, 'passer ne donne pas un quatrième profil');
+  assert.equal(later[0].decision, 'pass');
+
+  await db.query("update app.daily_proposals set day = day - 1");
+  const tomorrow = (await awa.today()).map((i) => i.profile.id);
+  assert.equal(tomorrow.length, 3);
+  assert.ok(!tomorrow.includes(first[0].profile.id), 'une personne passée ne revient pas');
+});
+
+test('polygamie : un homme marié n’est pas proposé à qui la refuse', async () => {
+  await Member.join('Marié', 'man', { maritalStatus: 'married' });
+  const no = await Member.join('Non', 'woman', { openToPolygamy: false });
+  const yes = await Member.join('Oui', 'woman', { openToPolygamy: true });
+  assert.equal((await no.today()).length, 0);
+  assert.equal((await yes.today()).length, 1);
+});
+
+test('un intérêt réciproque ouvre l’échange, une seule fois', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  await Promise.all([awa.today(), ali.today()]);
+  const answers = await Promise.all([
+    awa.call('POST', `/proposals/${ali.id}/interest`),
+    ali.call('POST', `/proposals/${awa.id}/interest`),
+  ]);
+  assert.deepEqual(answers.map((a) => a.body.status).sort(), ['matched', 'sent']);
+  assert.equal((await awa.call('GET', '/exchanges')).body.length, 1);
+  assert.equal((await awa.call('POST', `/proposals/${ali.id}/interest`)).body.status, 'matched');
+  assert.equal((await awa.call('DELETE', `/proposals/${ali.id}/decision`)).body.code, 'already_matched');
+});
+
+test('intérêt : annulable, réservé aux profils proposés et vérifiés', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  assert.equal((await awa.call('POST', `/proposals/${ali.id}/interest`)).status, 404);
+  await Promise.all([awa.today(), ali.today()]);
+  await awa.call('POST', `/proposals/${ali.id}/interest`);
+  assert.equal((await awa.call('DELETE', `/proposals/${ali.id}/decision`)).status, 204);
+  assert.equal((await ali.call('POST', `/proposals/${awa.id}/interest`)).body.status, 'sent');
+
+  const late = await Member.join('Moussa', 'man', {}, false);
+  await late.today();
+  assert.equal((await late.call('POST', `/proposals/${awa.id}/interest`)).body.code, 'identity_required');
+});
+
+test('jamais plus de deux échanges à la fois', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const men = [];
+  for (const name of ['Ali', 'Badou', 'Cheikh']) men.push(await Member.join(name, 'man'));
+  await awa.today();
+  for (const man of men) {
+    await man.today();
+    await man.call('POST', `/proposals/${awa.id}/interest`);
+  }
+  const answers = await Promise.all(men.map((m) => awa.call('POST', `/proposals/${m.id}/interest`)));
+  assert.deepEqual(answers.map((a) => a.body.status ?? a.body.code).sort(), ['matched', 'matched', 'too_many_exchanges']);
+});
+
+test('messages : ordre, non lus, renvoi sans doublon, confidentialité', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const id = await match(awa, ali);
+  const clientId = randomUUID();
+  const send = () => awa.call('POST', `/exchanges/${id}/messages`, { clientId, text: ' Assalamu alaykum ' });
+  const [one, two] = await Promise.all([send(), send()]);
+  assert.equal(one.body.id, two.body.id);
+  assert.equal(one.body.text, 'Assalamu alaykum');
+  assert.equal((await awa.call('POST', `/exchanges/${id}/messages`, { clientId: randomUUID(), text: '  ' })).status, 400);
+
+  let seen = await ali.exchange();
+  assert.equal(seen.unread, true);
+  assert.equal(seen.messages.length, 1);
+  assert.equal(seen.messages[0].fromMe, false);
+  await ali.call('PUT', `/exchanges/${id}/read`, { lastMessageId: 999_999_999 });
+  assert.equal((await ali.exchange()).unread, false);
+  await awa.call('POST', `/exchanges/${id}/messages`, { clientId: randomUUID(), text: 'Ça va ?' });
+  assert.equal((await ali.exchange()).unread, true);
+  const fresh = await ali.call('GET', `/exchanges/${id}/messages?after=${one.body.id}`);
+  assert.deepEqual(fresh.body.map((m: any) => m.text), ['Ça va ?']);
+
+  const intruder = await Member.join('Curieux', 'man');
+  assert.equal((await intruder.call('GET', `/exchanges/${id}/messages`)).status, 404);
+  assert.equal((await intruder.call('POST', `/exchanges/${id}/close`, {})).status, 404);
+});
+
+test('la photo floutée ne se montre qu’avec l’accord de son propriétaire', async () => {
+  const awa = await Member.join('Awa', 'woman', { blurPhoto: true });
+  const ali = await Member.join('Ali', 'man');
+  const id = await match(awa, ali);
+  const before = await ali.exchange();
+  assert.equal(before.partner.photoBlurred, true);
+  assert.equal(before.partner.photoShown, false);
+  assert.equal((await awa.exchange()).partner.photoShown, true, 'visible par défaut');
+
+  assert.equal((await ali.call('POST', `/exchanges/${id}/photo-request`)).body.photoRequested, true);
+  assert.equal((await ali.exchange()).partner.photoShown, false);
+  assert.equal((await awa.exchange()).partnerAsksPhoto, true);
+  await awa.call('PUT', `/exchanges/${id}/my-photo`, { shown: false });
+  const refused = await ali.call('POST', `/exchanges/${id}/photo-request`);
+  assert.equal(refused.body.partner.photoShown, false);
+  assert.equal(refused.body.photoRequested, true, 'le refus n’est pas annoncé');
+  assert.equal((await awa.exchange()).partnerAsksPhoto, false, 'on n’insiste pas');
+  await awa.call('PUT', `/exchanges/${id}/my-photo`, { shown: true });
+  assert.equal((await ali.exchange()).partner.photoShown, true);
+});
+
+test('le parcours avance quand les deux acceptent, dans l’ordre', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const id = await match(awa, ali);
+  const agree = (m: Member, stage: string) => m.call('POST', `/exchanges/${id}/agreements`, { stage });
+  assert.equal((await agree(awa, 'engaged')).body.code, 'invalid_transition');
+  const mine = await agree(awa, 'families');
+  assert.equal(mine.body.stage, 'exchange');
+  assert.equal(mine.body.iAgreed, true);
+  assert.equal((await ali.exchange()).partnerAgreed, true);
+  assert.equal((await agree(ali, 'families')).body.stage, 'families');
+  assert.equal((await awa.call('POST', `/exchanges/${id}/extension`)).body.code, 'invalid_transition');
+});
+
+test('prolonger une fois, clore avec un mot pour l’autre', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const id = await match(awa, ali);
+  assert.equal((await awa.call('POST', `/exchanges/${id}/extension`)).body.daysLeft, 45);
+  assert.equal((await ali.call('POST', `/exchanges/${id}/extension`)).body.code, 'already_extended');
+  assert.equal((await awa.call('POST', `/exchanges/${id}/close`, { farewell: 'Merci pour tout.' })).status, 204);
+  assert.equal(await awa.exchange(), undefined);
+  const left = await ali.exchange();
+  assert.equal(left.closed, true);
+  assert.equal(left.messages.at(-1).text, 'Merci pour tout.');
+  const late = await ali.call('POST', `/exchanges/${id}/messages`, { clientId: randomUUID(), text: 'Attends' });
+  assert.equal(late.body.code, 'exchange_closed');
+});
+
+test('signaler ferme l’échange et sépare les deux membres', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  await match(awa, ali);
+  assert.equal((await awa.call('POST', '/reports', { memberId: ali.id, reason: 'money' })).status, 204);
+  assert.equal(await awa.exchange(), undefined);
+  await db.query('delete from app.daily_proposals');
+  assert.equal((await awa.today()).length, 0);
+  assert.equal((await ali.today()).length, 0);
+  const stranger = await Member.join('Inconnu', 'man');
+  assert.equal((await awa.call('POST', '/reports', { memberId: stranger.id, reason: 'fake' })).status, 404);
+});
+
+test('supprimer son compte efface ses données', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const id = await match(awa, ali);
+  await awa.call('POST', `/exchanges/${id}/messages`, { clientId: randomUUID(), text: 'Salam' });
+  assert.equal((await awa.call('DELETE', '/me')).status, 204);
+  assert.equal(await ali.exchange(), undefined);
+  const { rows } = await db.query('select count(*)::int as n from app.messages');
+  assert.equal(rows[0].n, 0);
+});
+
+test('une erreur ne révèle rien de l’intérieur', async () => {
+  const bad = await fetch(`${base}/auth/code`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await bad.json(), { code: 'invalid_request' });
+  const missing = await call('GET', '/inconnu');
+  assert.deepEqual(missing.body, { code: 'not_found' });
+});
+
+test('les codes SMS sont limités par adresse', async () => {
+  const statuses = [];
+  for (let i = 0; i < 6; i++) {
+    const response = await fetch(`${base}/auth/code`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '192.0.2.1' },
+      body: JSON.stringify({ phone: '+221771234567' }),
+    });
+    statuses.push(response.status);
+  }
+  assert.deepEqual(statuses, [204, 204, 204, 204, 204, 429]);
+});
+
+test('aucune table n’est lisible sans passer par l’API', async () => {
+  const { rows } = await db.query(
+    `select relname from pg_class c join pg_namespace n on n.oid = relnamespace
+     where nspname = 'app' and relkind = 'r' and not relrowsecurity`,
+  );
+  assert.deepEqual(rows, []);
+});

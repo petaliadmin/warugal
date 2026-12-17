@@ -18,7 +18,7 @@ class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
   void _choose(BuildContext context, AppLanguage language) {
-    context.app.session.setLanguage(language);
+    context.app.changeLanguage(language);
     Navigator.of(context).canPop()
         ? Navigator.of(context).pop()
         : context.push(Routes.welcome);

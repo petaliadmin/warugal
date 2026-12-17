@@ -4,6 +4,7 @@ abstract final class Routes {
   static const language = '/langue';
   static const welcome = '/bienvenue';
   static const phone = '/telephone';
+  static const country = '/pays';
   static const code = '/code';
   static const gender = '/je-suis';
   static const name = '/prenom';
@@ -42,7 +43,7 @@ abstract final class Routes {
   static const reported = '/signal-recu';
 
   static const all = [
-    opening, language, welcome, phone, code, //
+    opening, language, welcome, phone, country, code, //
     gender, name, status, delay, voiceIntro, photo, identity, inviteWali,
     meet, profile, interestSent, doneForToday, notifications, bothSaidYes,
     messages, conversation, questions, unveil, offline,

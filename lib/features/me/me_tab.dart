@@ -19,6 +19,7 @@ class MeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final session = context.app.session;
+    final connected = context.app.connected;
     Widget item(
       int order,
       WarugalIconData icon,
@@ -61,20 +62,25 @@ class MeTab extends StatelessWidget {
                       size: 32,
                       color: AppColors.white,
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const AppIcon(
-                          WarugalIcons.verifiedId,
-                          color: AppColors.white,
-                          accent: AppColors.kolaLight,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: AppLabel(s.verifiedId, color: AppColors.white),
-                        ),
-                      ],
-                    ),
+                    if (session.identityVerified) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const AppIcon(
+                            WarugalIcons.verifiedId,
+                            color: AppColors.white,
+                            accent: AppColors.kolaLight,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: AppLabel(
+                              s.verifiedId,
+                              color: AppColors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -85,20 +91,22 @@ class MeTab extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: Column(
             children: spaced(10, [
-              item(
-                0,
-                WarugalIcons.mic,
-                s.myIntro,
-                s.voiceOf(session.voiceSeconds),
-                Routes.voiceIntro,
-              ),
-              item(
-                1,
-                WarugalIcons.wali,
-                s.myWali,
-                session.hasWali ? s.waliName : s.noWali,
-                session.hasWali ? Routes.myWali : Routes.inviteWali,
-              ),
+              if (!connected)
+                item(
+                  0,
+                  WarugalIcons.mic,
+                  s.myIntro,
+                  s.voiceOf(session.voiceSeconds),
+                  Routes.voiceIntro,
+                ),
+              if (!connected)
+                item(
+                  1,
+                  WarugalIcons.wali,
+                  s.myWali,
+                  session.hasWali ? s.waliName : s.noWali,
+                  session.hasWali ? Routes.myWali : Routes.inviteWali,
+                ),
               item(
                 2,
                 WarugalIcons.privacy,
@@ -113,13 +121,14 @@ class MeTab extends StatelessWidget {
                 session.language.label,
                 Routes.language,
               ),
-              item(
-                4,
-                WarugalIcons.help,
-                s.talkToUs,
-                s.talkToUsNote,
-                Routes.report,
-              ),
+              if (!connected)
+                item(
+                  4,
+                  WarugalIcons.help,
+                  s.talkToUs,
+                  s.talkToUsNote,
+                  Routes.report,
+                ),
             ]),
           ),
         ),

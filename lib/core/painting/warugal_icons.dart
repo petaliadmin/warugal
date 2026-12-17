@@ -160,6 +160,9 @@ abstract final class WarugalIcons {
   static const next = WarugalIconData(['M9 5l7 7-7 7']);
 
   /// Fermer.
+  static const undo = WarugalIconData([
+    'M8 5L3 10l5 5M3 10h11c4 0 7 2.500 7 5.500c0 3-3 5.500-7 5.500h-3',
+  ]);
   static const close = WarugalIconData(['M5 5l14 14M19 5L5 19']);
 
   /// Oui.

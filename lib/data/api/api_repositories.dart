@@ -1,0 +1,171 @@
+import '../../domain/conversation.dart';
+import '../../domain/failure.dart';
+import '../../domain/journey.dart';
+import '../../domain/localized.dart';
+import '../../domain/member.dart';
+import '../../domain/profile.dart';
+import '../repositories.dart';
+import 'api_client.dart';
+import 'api_mapping.dart';
+import 'token_store.dart';
+
+class ApiAuthRepository implements AuthRepository {
+  const ApiAuthRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<void> requestCode(String phone) =>
+      _api.open('auth/code', {'phone': phone});
+
+  @override
+  Future<bool> verifyCode(String phone, String code) async {
+    final json = await _api.open('auth/verify', {'phone': phone, 'code': code});
+    final answer = json! as Json;
+    await _api.signIn(Tokens.fromJson(answer));
+    return answer['hasProfile']! as bool;
+  }
+
+  @override
+  Future<bool> restore() => _api.restore();
+
+  @override
+  Future<void> signOut() => _api.signOut();
+}
+
+class ApiMemberRepository implements MemberRepository {
+  const ApiMemberRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<Member?> me() async {
+    try {
+      return memberFrom((await _api.get('me'))! as Json);
+    } on FailureException catch (error) {
+      if (error.failure == Failure.profileRequired) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> save(Member member) => _api.put('me', memberToJson(member));
+
+  @override
+  Future<void> saveSettings({
+    required Set<PrivacySetting> privacy,
+    required AppLanguage language,
+  }) => _api.patch('me/settings', {
+    for (final setting in PrivacySetting.values)
+      setting.name: privacy.contains(setting),
+    'language': language.name,
+  });
+
+  @override
+  Future<void> deleteAccount() async {
+    await _api.delete('me');
+    await _api.signOut();
+  }
+}
+
+class ApiProfileRepository implements ProfileRepository {
+  const ApiProfileRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<DailyProposals> dailyProposals({required Gender seeking}) async {
+    final json = (await _api.get('proposals/today'))! as Json;
+    final items = (json['items']! as List<Object?>).cast<Json>();
+    // Les profils déjà vus d'abord, sans changer l'ordre entre eux.
+    final ordered = [
+      for (final item in items)
+        if (item['decision'] != null) item,
+      for (final item in items)
+        if (item['decision'] == null) item,
+    ];
+    return (
+      profiles: [
+        for (final item in ordered) profileFrom(item['profile']! as Json),
+      ],
+      answered: items.where((item) => item['decision'] != null).length,
+    );
+  }
+
+  @override
+  Future<void> pass(String profileId) => _api.post('proposals/$profileId/pass');
+
+  @override
+  Future<bool> sendInterest(String profileId) async {
+    final json = await _api.post('proposals/$profileId/interest');
+    return (json! as Json)['status'] == 'matched';
+  }
+
+  @override
+  Future<void> undo(String profileId) =>
+      _api.delete('proposals/$profileId/decision');
+}
+
+class ApiConversationRepository implements ConversationRepository {
+  const ApiConversationRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<List<Conversation>> activeConversations({
+    required Gender seeking,
+  }) async => [
+    for (final item in (await _api.get('exchanges'))! as List<Object?>)
+      conversationFrom(item! as Json),
+  ];
+
+  @override
+  Future<Message> send(String conversationId, Message message) async {
+    final json = await _api.post('exchanges/$conversationId/messages', {
+      'clientId': message.clientId,
+      'text': message.text!.fr,
+    });
+    return messageFrom(json! as Json);
+  }
+
+  @override
+  Future<void> markRead(String conversationId, int lastMessageId) => _api.put(
+    'exchanges/$conversationId/read',
+    {'lastMessageId': lastMessageId},
+  );
+
+  @override
+  Future<Message?> nextReply(String conversationId) async => null;
+
+  @override
+  Future<bool> requestPhoto(String conversationId) async {
+    final json = await _api.post('exchanges/$conversationId/photo-request');
+    return conversationFrom(json! as Json).partnerPhotoShown;
+  }
+
+  @override
+  Future<void> showMyPhoto(String conversationId, {required bool shown}) =>
+      _api.put('exchanges/$conversationId/my-photo', {'shown': shown});
+
+  @override
+  Future<JourneyStage> agree(String conversationId, JourneyStage to) async {
+    final json = await _api.post('exchanges/$conversationId/agreements', {
+      'stage': stageName(to),
+    });
+    return stageFrom(json! as Json);
+  }
+
+  @override
+  Future<int> extend(String conversationId) async {
+    final json = await _api.post('exchanges/$conversationId/extension');
+    return conversationFrom(json! as Json).daysLeft;
+  }
+
+  @override
+  Future<void> close(String conversationId, {String? farewell}) =>
+      _api.post('exchanges/$conversationId/close', {'farewell': ?farewell});
+
+  @override
+  Future<void> report(String memberId, ReportReason reason) =>
+      _api.post('reports', {'memberId': memberId, 'reason': reason.name});
+}

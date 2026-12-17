@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:warugal/data/fake_repositories.dart';
+import 'package:warugal/domain/conversation.dart';
+import 'package:warugal/domain/failure.dart';
 import 'package:warugal/domain/journey.dart';
 import 'package:warugal/domain/profile.dart';
 import 'package:warugal/state/conversations.dart';
@@ -33,27 +35,46 @@ void main() {
   });
 
   test('hors ligne, les messages attendent le retour du réseau', () async {
-    conversations.setOnline(false);
+    await conversations.setOnline(false);
     await conversations.sendVoice('ibrahima', 9);
     expect(conversations.byId('ibrahima')!.messages.last.pending, isTrue);
-    conversations.setOnline(true);
+    await conversations.setOnline(true);
     expect(conversations.byId('ibrahima')!.messages.last.pending, isFalse);
   });
 
-  test('clore un échange le retire de la liste', () {
-    conversations.close('ibrahima');
+  test('un envoi coupé attend, puis part une seule fois', () async {
+    final network = _Network();
+    final conversations = Conversations(network);
+    await conversations.load(Gender.man);
+    network.up = false;
+    await conversations.sendText('ibrahima', 'Salam');
+    expect(conversations.byId('ibrahima')!.messages.last.pending, isTrue);
+    expect(conversations.online, isFalse);
+    await conversations.refresh();
+    expect(conversations.byId('ibrahima')!.messages.last.pending, isTrue);
+
+    network.up = true;
+    await conversations.refresh();
+    expect(conversations.online, isTrue);
+    final last = conversations.byId('ibrahima')!.messages.last;
+    expect(last.pending, isFalse);
+    expect(last.text!.fr, 'Salam');
+    expect(network.sent, [last.clientId]);
+  });
+
+  test('clore un échange le retire de la liste', () async {
+    await conversations.close('ibrahima');
     expect(conversations.byId('ibrahima'), isNull);
     expect(conversations.items, hasLength(1));
   });
 
-  test('le parcours suit les étapes dans l’ordre', () {
+  test('le parcours suit les étapes dans l’ordre', () async {
     expect(
       () => conversations.advance('ibrahima', JourneyStage.engaged),
       throwsA(isA<JourneyException>()),
     );
-    conversations
-      ..advance('ibrahima', JourneyStage.families)
-      ..advance('ibrahima', JourneyStage.engaged);
+    await conversations.advance('ibrahima', JourneyStage.families);
+    await conversations.advance('ibrahima', JourneyStage.engaged);
     expect(conversations.byId('ibrahima')!.stage, JourneyStage.engaged);
   });
 
@@ -76,4 +97,34 @@ void main() {
     session.setPhotoBlurred(true);
     expect(session.isOn(PrivacySetting.blurPhoto), isTrue);
   });
+}
+
+/// Serveur que l'on peut couper, qui retient ce qu'il a reçu.
+class _Network extends FakeConversationRepository {
+  _Network() : super(replyDelay: Duration.zero);
+
+  bool up = true;
+  final List<String?> sent = [];
+
+  void _check() {
+    if (!up) throw const FailureException(Failure.offline);
+  }
+
+  @override
+  Future<List<Conversation>> activeConversations({
+    required Gender seeking,
+  }) async {
+    _check();
+    return super.activeConversations(seeking: seeking);
+  }
+
+  @override
+  Future<Message> send(String conversationId, Message message) async {
+    _check();
+    sent.add(message.clientId);
+    return message;
+  }
+
+  @override
+  Future<Message?> nextReply(String conversationId) async => null;
 }

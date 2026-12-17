@@ -1,11 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/localized.dart';
+import '../domain/member.dart';
 import '../domain/profile.dart';
 
-/// Réglages de discrétion du membre. La photo est visible tant que
-/// [PrivacySetting.blurPhoto] n'est pas choisi.
-enum PrivacySetting { blurPhoto, discreetAlerts, hidePresence, pause }
+export '../domain/member.dart' show PrivacySetting;
 
 /// Le membre connecté : réponses d'inscription, langue, wali et réglages.
 class Session extends ChangeNotifier {
@@ -21,6 +20,7 @@ class Session extends ChangeNotifier {
   MaritalStatus _status = MaritalStatus.never;
   MarriageDelay _delay = MarriageDelay.withinYear;
   int _voiceSeconds = 28;
+  bool _identityVerified = true;
   bool _hasWali = true;
   bool _waliCanRead = true;
   final Set<PrivacySetting> _privacy = {
@@ -34,6 +34,7 @@ class Session extends ChangeNotifier {
   MaritalStatus get status => _status;
   MarriageDelay get delay => _delay;
   int get voiceSeconds => _voiceSeconds;
+  bool get identityVerified => _identityVerified;
   bool get hasWali => _hasWali;
   bool get waliCanRead => _hasWali && _waliCanRead;
 
@@ -51,6 +52,36 @@ class Session extends ChangeNotifier {
     change();
     notifyListeners();
   }
+
+  /// Réponses et réglages à conserver sur le serveur.
+  Member get member => Member(
+    firstName: firstName,
+    age: _age,
+    gender: _gender,
+    status: _status,
+    delay: _delay,
+    language: _language,
+    privacy: {..._privacy},
+  );
+
+  /// Le prénom n'a pas d'exemple par défaut quand il sera vraiment enregistré.
+  bool get hasFirstName => _firstName.trim().isNotEmpty;
+
+  /// Reprend le profil conservé par le serveur. Le wali et l'identité n'y
+  /// sont pas encore gérés : rien ne doit laisser croire le contraire.
+  void restore(Member member) => _set(() {
+    _firstName = member.firstName;
+    _age = member.age;
+    _gender = member.gender;
+    _status = member.status;
+    _delay = member.delay;
+    _language = member.language;
+    _identityVerified = member.identityVerified;
+    _hasWali = false;
+    _privacy
+      ..clear()
+      ..addAll(member.privacy);
+  });
 
   void setLanguage(AppLanguage value) => _set(() => _language = value);
   void setGender(Gender value) => _set(() => _gender = value);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../core/motion/entrance.dart';
@@ -10,6 +12,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/choice_tile.dart';
 import '../../core/widgets/headline.dart';
 import '../../core/widgets/pages.dart';
+import '../../data/repositories.dart';
 import '../../state/app_scope.dart';
 
 /// Signalement discret : ni la personne signalée ni le wali ne sont avertis.
@@ -21,7 +24,18 @@ class ReportScreen extends StatelessWidget {
     final s = context.s;
     final other = context.app.session.gender.other;
     final id = context.routeId;
-    void send() => context.replace(Routes.reported, arguments: id);
+    final app = context.app;
+    Future<void> send(ReportReason reason) async {
+      if (app.connected) {
+        final person = app.profile(id);
+        final failure = await app.conversations.report(person.id, reason);
+        if (!app.check(failure)) return;
+        unawaited(app.conversations.refresh());
+        unawaited(app.reloadProposals());
+      }
+      if (context.mounted) context.replace(Routes.reported, arguments: id);
+    }
+
     return DetailPage(
       title: s.reportTitle,
       body: [
@@ -35,34 +49,40 @@ class ReportScreen extends StatelessWidget {
         ChoiceTile(
           s.reportMoney(other),
           icon: WarugalIcons.documents,
-          onTap: send,
+          onTap: () => send(ReportReason.money),
         ),
         ChoiceTile(
           s.reportWords(other),
           icon: WarugalIcons.exchange,
           order: 1,
-          onTap: send,
+          onTap: () => send(ReportReason.words),
         ),
         ChoiceTile(
           s.reportFake,
           icon: WarugalIcons.verifiedId,
           order: 2,
-          onTap: send,
+          onTap: () => send(ReportReason.fake),
         ),
         ChoiceTile(
           s.reportPressure,
           detail: s.reportPressureNote(other),
           icon: WarugalIcons.families,
           order: 3,
-          onTap: send,
+          onTap: () => send(ReportReason.pressure),
         ),
       ],
       footer: [
-        PrimaryButton(s.explainByVoice, icon: WarugalIcons.mic, onTap: send),
-        TextAction(
-          s.stopWithoutReport,
-          onTap: () => context.push(Routes.farewell, arguments: id),
-        ),
+        if (!app.connected)
+          PrimaryButton(
+            s.explainByVoice,
+            icon: WarugalIcons.mic,
+            onTap: () => send(ReportReason.words),
+          ),
+        if (app.conversations.byId(id ?? '') != null || !app.connected)
+          TextAction(
+            s.stopWithoutReport,
+            onTap: () => context.push(Routes.farewell, arguments: id),
+          ),
       ],
     );
   }
@@ -106,13 +126,16 @@ class ReportedScreen extends StatelessWidget {
             foreground: AppColors.indigo,
             onTap: () => context.goHome(Routes.messages),
           ),
-          const SizedBox(height: 4),
-          TextAction(
-            s.stopTalking,
-            color: AppColors.thread,
-            onTap: () =>
-                context.push(Routes.farewell, arguments: context.routeId),
-          ),
+          // Avec l'API, signaler a déjà fermé l'échange.
+          if (!context.app.connected) ...[
+            const SizedBox(height: 4),
+            TextAction(
+              s.stopTalking,
+              color: AppColors.thread,
+              onTap: () =>
+                  context.push(Routes.farewell, arguments: context.routeId),
+            ),
+          ],
         ],
       ),
     );

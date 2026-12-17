@@ -19,8 +19,23 @@ import '../../state/session.dart';
 import '../chat/conversation_screen.dart';
 import '../chat/message_bubble.dart';
 
-class SafetyScreen extends StatelessWidget {
+class SafetyScreen extends StatefulWidget {
   const SafetyScreen({super.key});
+
+  @override
+  State<SafetyScreen> createState() => _SafetyScreenState();
+}
+
+class _SafetyScreenState extends State<SafetyScreen> {
+  /// Effacer un compte est définitif : il faut toucher deux fois.
+  bool _confirming = false;
+
+  Future<void> _delete() async {
+    if (!_confirming) return setState(() => _confirming = true);
+    final app = context.app;
+    if (!app.check(await app.deleteAccount())) return;
+    if (mounted) context.goHome(Routes.welcome);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +56,14 @@ class SafetyScreen extends StatelessWidget {
             title: title,
             detail: detail,
             value: session.isOn(setting),
-            onChanged: () => session.togglePrivacy(setting),
+            onChanged: () => context.app.togglePrivacy(setting),
           ),
       ],
       footer: [
         TextAction(
-          s.deleteAccount,
+          _confirming ? s.confirmDelete : s.deleteAccount,
           color: AppColors.kola,
-          onTap: () => context.goHome(Routes.welcome),
+          onTap: _delete,
         ),
       ],
     );

@@ -4,6 +4,7 @@ import '../painting/app_icon.dart';
 import '../theme/app_colors.dart';
 import 'app_label.dart';
 import 'tappable.dart';
+import 'waveform.dart';
 
 /// Bouton principal, pleine largeur.
 class PrimaryButton extends StatelessWidget {
@@ -16,6 +17,7 @@ class PrimaryButton extends StatelessWidget {
     this.icon,
     this.iconAccent = AppColors.saffron,
     this.height = 60,
+    this.busy = false,
   });
 
   final String text;
@@ -26,9 +28,12 @@ class PrimaryButton extends StatelessWidget {
   final Color iconAccent;
   final double height;
 
+  /// Une réponse du serveur est attendue.
+  final bool busy;
+
   @override
   Widget build(BuildContext context) => Tappable(
-    onTap: onTap,
+    onTap: busy ? null : onTap,
     child: Container(
       constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -39,7 +44,10 @@ class PrimaryButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon case final icon?) ...[
+          if (busy) ...[
+            Waveform(color: foreground, playing: true, bars: 5),
+            const SizedBox(width: 12),
+          ] else if (icon case final icon?) ...[
             AppIcon(icon, color: foreground, accent: iconAccent),
             const SizedBox(width: 12),
           ],

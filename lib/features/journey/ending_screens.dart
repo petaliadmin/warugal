@@ -109,7 +109,9 @@ class EngagedScreen extends StatelessWidget {
                   TextAction(
                     s.closeBoth,
                     color: AppColors.white,
-                    onTap: () => context.goHome(Routes.welcome),
+                    onTap: () => context.goHome(
+                      app.connected ? Routes.me : Routes.welcome,
+                    ),
                   ),
                 ],
               ),
@@ -220,9 +222,14 @@ class _FarewellScreenState extends State<FarewellScreen> {
         PrimaryButton(
           s.sendAndStop,
           background: AppColors.kola,
-          onTap: () {
-            if (id != null) app.conversations.close(id);
-            context.goHome(Routes.messages);
+          onTap: () async {
+            final farewell = s.farewells(app.session.gender)[_choice];
+            final failure = id == null
+                ? null
+                : await app.conversations.close(id, farewell: farewell);
+            if (app.check(failure) && context.mounted) {
+              context.goHome(Routes.messages);
+            }
           },
         ),
         TextAction(s.keepGoing, onTap: context.back),

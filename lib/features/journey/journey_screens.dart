@@ -23,12 +23,24 @@ import '../chat/conversation_screen.dart';
 class JourneyScreen extends StatelessWidget {
   const JourneyScreen({super.key});
 
+  /// Avec l'API, les fiançailles attendent l'accord des deux.
+  static Future<void> _setDate(BuildContext context, String id) async {
+    final app = context.app;
+    if (app.connected) {
+      final failure = await app.conversations.advance(id, JourneyStage.engaged);
+      if (!app.check(failure) || !context.mounted) return;
+      if (app.conversations.byId(id)?.stage != JourneyStage.engaged) return;
+    }
+    context.push(Routes.engaged, arguments: id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final conversation = currentConversation(context);
     if (conversation == null) return const _NoJourney();
     final id = conversation.id;
+    final name = conversation.partner.firstName;
     final reached = conversation.stage.index;
     final talking = conversation.stage == JourneyStage.exchange;
     final complete = conversation.stage == JourneyStage.engaged;
@@ -102,18 +114,28 @@ class JourneyScreen extends StatelessWidget {
         ),
       ],
       footer: [
-        if (conversation.stage == JourneyStage.exchange)
-          PrimaryButton(
-            s.arrangeFamilies,
-            background: AppColors.kola,
-            onTap: () => context.push(Routes.meeting, arguments: id),
-          )
-        else if (conversation.stage == JourneyStage.families)
-          PrimaryButton(
-            s.setDate,
-            background: AppColors.kola,
-            onTap: () => context.push(Routes.engaged, arguments: id),
-          ),
+        if (conversation.iAgreed)
+          AppLabel.muted(s.waitingAgreement(name), align: TextAlign.center)
+        else ...[
+          if (conversation.partnerAgreed)
+            AppLabel(
+              s.partnerAgreed(name),
+              weight: FontWeight.w600,
+              align: TextAlign.center,
+            ),
+          if (conversation.stage == JourneyStage.exchange)
+            PrimaryButton(
+              s.arrangeFamilies,
+              background: AppColors.kola,
+              onTap: () => arrangeFamilies(context, id),
+            )
+          else if (conversation.stage == JourneyStage.families)
+            PrimaryButton(
+              s.setDate,
+              background: AppColors.kola,
+              onTap: () => _setDate(context, id),
+            ),
+        ],
         if (conversation.stage != JourneyStage.engaged)
           TextAction(
             s.stopKindly,
@@ -122,6 +144,17 @@ class JourneyScreen extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// Propose la rencontre des familles. Le choix d'un créneau n'est pas encore
+/// partagé par le serveur : avec l'API, on enregistre seulement l'accord.
+Future<void> arrangeFamilies(BuildContext context, String id) async {
+  final app = context.app;
+  if (!app.connected) return context.push(Routes.meeting, arguments: id);
+  final failure = await app.conversations.advance(id, JourneyStage.families);
+  if (app.check(failure) && context.mounted) {
+    context.backTo(Routes.journey, arguments: id);
   }
 }
 
@@ -219,19 +252,23 @@ class CheckpointScreen extends StatelessWidget {
                 s.familiesMeet,
                 icon: WarugalIcons.families,
                 background: AppColors.white,
-                onTap: () => context.push(Routes.meeting, arguments: id),
+                onTap: () => arrangeFamilies(context, id),
               ),
-              ChoiceTile(
-                s.fifteenMore,
-                detail: s.onlyOnce,
-                icon: WarugalIcons.appointment,
-                order: 1,
-                background: AppColors.white,
-                onTap: () {
-                  context.app.conversations.extend(id);
-                  context.backTo(Routes.conversation, arguments: id);
-                },
-              ),
+              if (!conversation.extended)
+                ChoiceTile(
+                  s.fifteenMore,
+                  detail: s.onlyOnce,
+                  icon: WarugalIcons.appointment,
+                  order: 1,
+                  background: AppColors.white,
+                  onTap: () async {
+                    final app = context.app;
+                    final failure = await app.conversations.extend(id);
+                    if (app.check(failure) && context.mounted) {
+                      context.backTo(Routes.conversation, arguments: id);
+                    }
+                  },
+                ),
               ChoiceTile(
                 s.weStop,
                 detail: s.weTellThem,
