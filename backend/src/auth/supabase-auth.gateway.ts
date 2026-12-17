@@ -3,6 +3,7 @@ import { type AuthError, createClient, type Session, type SupabaseClient } from 
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { ApiError } from '../common/errors.js';
 import type { Config } from '../config.js';
+import type { Database } from '../db/database.js';
 import { AuthGateway, type Tokens } from './auth.gateway.js';
 
 /** Supabase Auth : code par SMS, jetons signés par le projet. */
@@ -10,18 +11,19 @@ export class SupabaseAuthGateway extends AuthGateway {
   private readonly logger = new Logger(SupabaseAuthGateway.name);
   private readonly issuer: string;
   private readonly keys: ReturnType<typeof createRemoteJWKSet>;
-  private readonly admin: SupabaseClient;
 
-  constructor(private readonly config: Config) {
+  constructor(
+    private readonly config: Config,
+    private readonly db: Database,
+  ) {
     super();
     this.issuer = `${config.supabaseUrl}/auth/v1`;
     this.keys = createRemoteJWKSet(new URL(`${this.issuer}/.well-known/jwks.json`));
-    this.admin = this.client(config.supabaseSecretKey);
   }
 
   /** Client sans session conservée : un client partagé mélangerait les membres. */
-  private client(key = this.config.supabasePublishableKey): SupabaseClient {
-    return createClient(this.config.supabaseUrl, key, {
+  private client(): SupabaseClient {
+    return createClient(this.config.supabaseUrl, this.config.supabasePublishableKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
   }
@@ -63,8 +65,8 @@ export class SupabaseAuthGateway extends AuthGateway {
   }
 
   async deleteUser(userId: string): Promise<void> {
-    const { error } = await this.admin.auth.admin.deleteUser(userId);
-    if (error && error.status !== 404) throw error;
+    // Par la base, pour ne pas confier à l'API la clé secrète du projet.
+    await this.db.many('delete from auth.users where id = $1', [userId]);
   }
 
   private translate(error: AuthError, refused: 'sms_unavailable' | 'invalid_code' | 'unauthorized') {

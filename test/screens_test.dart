@@ -157,6 +157,7 @@ void main() {
     expect(find.text('Code à 6 chiffres'), findsOneWidget);
     await tester.enterText(find.byType(EditableText).last, '123456');
     await settle(tester);
+    await settle(tester);
     expect(find.text('Vous êtes…'), findsOneWidget);
   });
 

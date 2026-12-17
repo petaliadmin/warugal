@@ -6,7 +6,6 @@ const supabase = {
   DATABASE_URL: 'postgres://x',
   SUPABASE_URL: 'https://x.supabase.co/',
   SUPABASE_PUBLISHABLE_KEY: 'p',
-  SUPABASE_SECRET_KEY: 's',
 };
 
 test('une variable absente arrête le démarrage', () => {

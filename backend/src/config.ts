@@ -7,7 +7,6 @@ export interface Config {
   authMode: 'supabase' | 'local';
   supabaseUrl: string;
   supabasePublishableKey: string;
-  supabaseSecretKey: string;
   /** Pays où un SMS peut partir. Vide : tous. Limite la fraude aux SMS. */
   smsCountries: ReadonlySet<string>;
   /** Exige une identité vérifiée pour envoyer un intérêt ou être proposé. */
@@ -57,7 +56,6 @@ export function readConfig(env: Env = process.env): Config {
     authMode,
     supabaseUrl: remote ? need('SUPABASE_URL').replace(/\/$/, '') : '',
     supabasePublishableKey: remote ? need('SUPABASE_PUBLISHABLE_KEY') : '',
-    supabaseSecretKey: remote ? need('SUPABASE_SECRET_KEY') : '',
     smsCountries: new Set(list('SMS_COUNTRIES').map((c) => c.toUpperCase())),
     requireIdentity: flag('REQUIRE_IDENTITY', true),
     demoPartners,

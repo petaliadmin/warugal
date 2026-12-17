@@ -21,6 +21,13 @@ const wrap = (client: pg.Pool | pg.PoolClient): Queryable => ({
   },
 });
 
+/** Chiffre toujours vers une base distante, et vérifie son certificat s'il est fourni. */
+function sslFor({ databaseUrl, databaseCa }: Config): pg.PoolConfig['ssl'] {
+  if (databaseCa) return { ca: databaseCa };
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(databaseUrl).hostname);
+  return local ? false : { rejectUnauthorized: false };
+}
+
 @Injectable()
 export class Database implements Queryable, OnModuleDestroy {
   private readonly logger = new Logger(Database.name);
@@ -31,14 +38,18 @@ export class Database implements Queryable, OnModuleDestroy {
   constructor(@Inject(CONFIG) config: Config) {
     this.pool = new pg.Pool({
       connectionString: config.databaseUrl,
-      max: 10,
+      // Sur Vercel, chaque instance ouvre les siennes : le pooler les partage.
+      max: 5,
       connectionTimeoutMillis: 8_000,
       idleTimeoutMillis: 30_000,
-      statement_timeout: 10_000,
-      ...(config.databaseCa ? { ssl: { ca: config.databaseCa } } : {}),
+      query_timeout: 10_000,
+      ssl: sslFor(config),
     });
     this.pool.on('error', (error) => this.logger.error(error.message));
     const db = wrap(this.pool);
+    if (!config.databaseCa && this.pool.options.ssl) {
+      this.logger.warn('DATABASE_CA absent : connexion chiffrée, certificat non vérifié.');
+    }
     this.many = db.many;
     this.one = db.one;
   }

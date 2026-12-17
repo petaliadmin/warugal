@@ -32,6 +32,16 @@ démarrer si `NODE_ENV=production`.
    essayer sans SMS, y déclarer des numéros de test avec un code fixe.
 3. Renseigner les variables de `.env.example`, partie Supabase.
 
+## Déployer sur Vercel
+
+Le projet Vercel pointe sur le dossier `backend` ; NestJS y est reconnu sans
+réglage, et chaque envoi sur `main` déploie. `vercel.json` place l'API à Paris,
+près de la base. Variables à définir : celles de `.env.example`, partie Supabase,
+avec `TRUST_PROXY=1`.
+
+La limite de débit est tenue par instance. Contre un envoi massif de SMS, garder
+aussi celles de Supabase Auth et `SMS_COUNTRIES`.
+
 ## Tests
 
 ```sh

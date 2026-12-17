@@ -36,7 +36,7 @@ export class AppModule {
           provide: AuthGateway,
           inject: [Database],
           useFactory: (db: Database) =>
-            config.authMode === 'local' ? new LocalAuthGateway(db) : new SupabaseAuthGateway(config),
+            config.authMode === 'local' ? new LocalAuthGateway(db) : new SupabaseAuthGateway(config, db),
         },
         MembersService, ProposalsService, ExchangesService,
         { provide: APP_FILTER, useClass: ErrorFilter },
