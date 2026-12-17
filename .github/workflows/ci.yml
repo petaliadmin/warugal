@@ -34,7 +34,11 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
+      - name: Construire l'APK
+        # Deux essais : un outil Android arrive parfois corrompu.
+        run: |
+          build() { flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"; }
+          build || { echo "::warning::Échec, deuxième essai"; build; }
       - uses: actions/upload-artifact@v5
         with:
           name: warugal-apk
