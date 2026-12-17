@@ -1,13 +1,13 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import helmet from 'helmet';
+import { hidePoweredBy, hsts, noSniff, referrerPolicy } from 'helmet';
 import type { Config } from './config.js';
 
 /** Réglages communs au serveur et aux tests. */
 export function configure(app: NestExpressApplication, config: Config): NestExpressApplication {
   app.set('trust proxy', config.trustProxy);
-  app.use(helmet());
+  app.use(hidePoweredBy(), hsts(), noSniff(), referrerPolicy());
   app.useBodyParser('json', { limit: '32kb' });
   app.setGlobalPrefix('v1');
   app.useGlobalPipes(
