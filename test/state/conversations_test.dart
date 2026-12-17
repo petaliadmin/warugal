@@ -3,6 +3,7 @@ import 'package:warugal/data/fake_repositories.dart';
 import 'package:warugal/domain/journey.dart';
 import 'package:warugal/domain/profile.dart';
 import 'package:warugal/state/conversations.dart';
+import 'package:warugal/state/session.dart';
 
 void main() {
   late Conversations conversations;
@@ -54,5 +55,25 @@ void main() {
       ..advance('ibrahima', JourneyStage.families)
       ..advance('ibrahima', JourneyStage.engaged);
     expect(conversations.byId('ibrahima')!.stage, JourneyStage.engaged);
+  });
+
+  test(
+    'une photo floutée n’apparaît qu’avec l’accord de la personne',
+    () async {
+      expect(conversations.byId('ibrahima')!.partnerPhotoHidden, isFalse);
+      expect(conversations.byId('cheikh')!.partnerPhotoHidden, isTrue);
+      final answer = conversations.requestPhoto('cheikh');
+      expect(conversations.byId('cheikh')!.photoRequested, isTrue);
+      expect(conversations.byId('cheikh')!.partnerPhotoHidden, isTrue);
+      await answer;
+      expect(conversations.byId('cheikh')!.partnerPhotoHidden, isFalse);
+    },
+  );
+
+  test('ma photo est visible tant que je ne choisis pas le flou', () {
+    final session = Session();
+    expect(session.isOn(PrivacySetting.blurPhoto), isFalse);
+    session.setPhotoBlurred(true);
+    expect(session.isOn(PrivacySetting.blurPhoto), isTrue);
   });
 }

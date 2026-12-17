@@ -48,7 +48,7 @@ class MessagesTab extends StatelessWidget {
             leading: Avatar(
               c.partner.portrait.style,
               size: 64,
-              blur: c.photosRevealed ? 0 : 4,
+              blur: c.partnerPhotoHidden ? 4 : 0,
             ),
             title: c.partner.firstName,
             detail: _summary(s, language, c),

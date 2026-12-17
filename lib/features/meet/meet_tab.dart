@@ -301,10 +301,14 @@ class _ProposalCard extends StatelessWidget {
   /// Hauteur du bandeau de texte sous la photo.
   static const _infoHeight = 148.0;
 
+  /// Écran trop bas pour un bouton avec texte, qui couvrirait le visage.
+  static const _compactBelow = 720.0;
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final language = context.app.session.language;
+    final hidden = context.app.isPhotoHidden(profile);
     void open() => context.push(Routes.profile, arguments: profile.id);
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -325,13 +329,17 @@ class _ProposalCard extends StatelessWidget {
                       onTap: open,
                       child: Portrait(
                         profile.portrait.style,
-                        label: s.blurredPhotoOf(profile.firstName),
+                        label: hidden
+                            ? s.blurredPhotoOf(profile.firstName)
+                            : s.photoOf(profile.firstName),
                         height: double.infinity,
-                        blur: 16,
-                        zoom: 1.15,
+                        blur: hidden ? 16 : 0,
+                        zoom: hidden ? 1.15 : 1,
                       ),
                     ),
                   ),
+                  if (hidden)
+                    const Positioned(left: 16, top: 16, child: BlurredTag()),
                   Positioned(
                     left: 16,
                     bottom: 16,
@@ -339,6 +347,8 @@ class _ProposalCard extends StatelessWidget {
                       playing: playing,
                       onTap: onPlay,
                       gender: profile.gender,
+                      compact:
+                          MediaQuery.sizeOf(context).height < _compactBelow,
                     ),
                   ),
                 ],
@@ -402,21 +412,27 @@ class _VoiceButton extends StatelessWidget {
     required this.playing,
     required this.onTap,
     required this.gender,
+    required this.compact,
   });
 
   final bool playing;
   final VoidCallback onTap;
   final Gender gender;
 
+  /// Icône seule, le texte restant lu par les lecteurs d'écran.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) => Tappable(
     onTap: onTap,
     selected: playing,
+    label: compact ? context.s.hearVoice(gender) : null,
     child: Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.saffron,
+        // Le safran se perdrait sur un fond de photo safran.
+        color: compact ? AppColors.white : AppColors.saffron,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -426,8 +442,10 @@ class _VoiceButton extends StatelessWidget {
             const Waveform(color: AppColors.indigo, playing: true, bars: 8)
           else
             const AppIcon(WarugalIcons.play),
-          const SizedBox(width: 12),
-          AppLabel(context.s.hearVoice(gender), weight: FontWeight.w700),
+          if (!compact) ...[
+            const SizedBox(width: 12),
+            AppLabel(context.s.hearVoice(gender), weight: FontWeight.w700),
+          ],
         ],
       ),
     ),

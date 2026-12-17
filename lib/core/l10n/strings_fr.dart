@@ -123,16 +123,14 @@ class StringsFr extends Strings {
   @override
   String get recorded => 'C’est enregistré. Touchez pour refaire';
   @override
-  String get photoTitle => 'Votre photo reste floue';
+  String photoTitle({required bool blurred}) =>
+      blurred ? 'Votre photo est floue' : 'Votre photo est visible';
   @override
-  String get photoBody =>
-      'Elle devient nette quand vous dites oui tous les deux.';
+  String photoBody({required bool blurred}) => blurred
+      ? 'Vous décidez à qui la montrer, une personne à la fois.'
+      : 'Les membres vérifiés la voient. Vous pouvez la rendre floue.';
   @override
   String get yourPhoto => 'Votre photo';
-  @override
-  String get whatTheySee => 'Ce qu’ils voient';
-  @override
-  String get whatISee => 'Ce que je vois';
   @override
   String get keepPhoto => 'Garder cette photo';
   @override
@@ -287,8 +285,6 @@ class StringsFr extends Strings {
   String get noConversation =>
       'Aucun échange en cours. Le prochain commencera par un oui des deux côtés.';
   @override
-  String get unveilPhotos => 'Dévoiler les photos';
-  @override
   String get waliReads => 'Oncle Moussa lit aussi';
   @override
   String get waliDoesNotRead => 'Vous êtes seuls à lire';
@@ -375,18 +371,6 @@ class StringsFr extends Strings {
   String get tapQuestion => 'Touchez une question pour l’envoyer.';
   @override
   String photoOf(String name) => 'La photo ${_of(name)}';
-  @override
-  String get unveilTitle => 'Se montrer vos visages\u00a0?';
-  @override
-  String get unveiledTitle => 'Enchantés';
-  @override
-  String unveilBody(String name) =>
-      '$name a déjà dit oui. Vos photos s’ouvrent ensemble.';
-  @override
-  String get unveiledBody =>
-      'Vous seuls voyez ces photos. Les captures d’écran sont bloquées.';
-  @override
-  String get showFaces => 'Oui, se montrer';
   @override
   String get notNow => 'Pas maintenant';
   @override
@@ -521,7 +505,7 @@ class StringsFr extends Strings {
   @override
   String get mySafety => 'Ma sécurité';
   @override
-  String get safetyNote => 'Photo floue, rappels discrets';
+  String get safetyNote => 'Photo, rappels, présence';
   @override
   String get language => 'Langue';
   @override
@@ -531,7 +515,7 @@ class StringsFr extends Strings {
   @override
   String get blurPhoto => 'Photo floue';
   @override
-  String get blurPhotoNote => 'Nette seulement après votre accord';
+  String get blurPhotoNote => 'Vous choisissez à qui la montrer';
   @override
   String get discreet => 'Rappels discrets';
   @override
@@ -612,4 +596,35 @@ class StringsFr extends Strings {
       'Si vous êtes en danger, appelez d’abord les secours de votre pays ou une personne de confiance.';
   @override
   String get stopTalking => 'Arrêter l’échange';
+  @override
+  String get photoVisible => 'Visible';
+  @override
+  String get photoBlurred => 'Floue';
+  @override
+  String get blurredByChoice => 'Photo floue, par choix';
+  @override
+  String askPhotoTitle(String name) => '$name garde sa photo floue';
+  @override
+  String get askPhotoBody =>
+      'C’est son choix. Vous pouvez demander à la voir, sans insister.';
+  @override
+  String get askPhoto => 'Demander à la voir';
+  @override
+  String get photoAskedTitle => 'Demande envoyée';
+  @override
+  String photoAskedBody(String name) =>
+      '$name répond librement. Un non reste un non.';
+  @override
+  String photoShownTitle(String name) => '$name vous montre sa photo';
+  @override
+  String get photoShownBody =>
+      'Elle reste floue pour les autres. Les captures d’écran sont bloquées.';
+  @override
+  String showMineTitle(String name) => 'Montrer votre photo à $name\u00a0?';
+  @override
+  String get showMineBody => 'Elle reste floue pour les autres membres.';
+  @override
+  String mineShownTitle(String name) => '$name voit votre photo';
+  @override
+  String get showMine => 'Montrer ma photo';
 }

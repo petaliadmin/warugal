@@ -38,7 +38,9 @@ class Conversation {
     this.unread = false,
     this.stage = JourneyStage.exchange,
     this.daysLeft = 18,
-    this.photosRevealed = false,
+    this.photoRequested = false,
+    this.partnerPhotoShown = false,
+    this.myPhotoShown = false,
   });
 
   final String id;
@@ -48,7 +50,18 @@ class Conversation {
   final bool unread;
   final JourneyStage stage;
   final int daysLeft;
-  final bool photosRevealed;
+
+  /// J'ai demandé à voir la photo, sans réponse pour l'instant.
+  final bool photoRequested;
+
+  /// Le partenaire m'a montré sa photo floutée.
+  final bool partnerPhotoShown;
+
+  /// J'ai montré ma photo floutée au partenaire.
+  final bool myPhotoShown;
+
+  /// La photo du partenaire m'apparaît floue.
+  bool get partnerPhotoHidden => partner.photoBlurred && !partnerPhotoShown;
 
   Conversation copyWith({
     List<Message>? messages,
@@ -56,7 +69,9 @@ class Conversation {
     bool? unread,
     JourneyStage? stage,
     int? daysLeft,
-    bool? photosRevealed,
+    bool? photoRequested,
+    bool? partnerPhotoShown,
+    bool? myPhotoShown,
   }) => Conversation(
     id: id,
     partner: partner,
@@ -65,6 +80,8 @@ class Conversation {
     unread: unread ?? this.unread,
     stage: stage ?? this.stage,
     daysLeft: daysLeft ?? this.daysLeft,
-    photosRevealed: photosRevealed ?? this.photosRevealed,
+    photoRequested: photoRequested ?? this.photoRequested,
+    partnerPhotoShown: partnerPhotoShown ?? this.partnerPhotoShown,
+    myPhotoShown: myPhotoShown ?? this.myPhotoShown,
   );
 }

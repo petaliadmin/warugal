@@ -294,7 +294,7 @@ class MeetingScreen extends StatelessWidget {
                     partner.portrait.style,
                     label: partner.firstName,
                     size: 64,
-                    blur: conversation.photosRevealed ? 0 : 4,
+                    blur: conversation.partnerPhotoHidden ? 4 : 0,
                   ),
                   IconAction(
                     WarugalIcons.plus,

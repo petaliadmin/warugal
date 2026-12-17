@@ -40,6 +40,12 @@ class AppState {
     return known.firstWhere((p) => p.id == id, orElse: () => known.first);
   }
 
+  /// La photo de [profile] m'apparaît-elle floue ? Seulement si cette personne
+  /// l'a choisi et ne me l'a pas montrée.
+  bool isPhotoHidden(Profile profile) =>
+      conversations.byId(profile.id)?.partnerPhotoHidden ??
+      profile.photoBlurred;
+
   Future<void> chooseGender(Gender gender) {
     session.setGender(gender);
     return load();

@@ -10,26 +10,22 @@ import '../../core/widgets/pages.dart';
 import '../../core/widgets/portrait.dart';
 import '../../core/widgets/tappable.dart';
 import '../../state/app_scope.dart';
+import '../../state/session.dart';
 
-/// Montre la différence entre ce que voient les autres et ce que l'on voit.
-class PhotoScreen extends StatefulWidget {
+/// Choix de la visibilité de sa photo : visible, sauf si l'on préfère le flou.
+class PhotoScreen extends StatelessWidget {
   const PhotoScreen({super.key});
-
-  @override
-  State<PhotoScreen> createState() => _PhotoScreenState();
-}
-
-class _PhotoScreenState extends State<PhotoScreen> {
-  bool _asOthers = true;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    Widget side(String text, bool asOthers) {
-      final selected = _asOthers == asOthers;
+    final session = context.app.session;
+    final blurred = session.isOn(PrivacySetting.blurPhoto);
+    Widget side(String text, {required bool blur}) {
+      final selected = blurred == blur;
       return Expanded(
         child: Tappable(
-          onTap: () => setState(() => _asOthers = asOthers),
+          onTap: () => session.setPhotoBlurred(blur),
           selected: selected,
           focusRadius: 6,
           child: Container(
@@ -52,17 +48,17 @@ class _PhotoScreenState extends State<PhotoScreen> {
 
     return QuestionPage(
       step: 8,
-      title: s.photoTitle,
-      subtitle: s.photoBody,
+      title: s.photoTitle(blurred: blurred),
+      subtitle: s.photoBody(blurred: blurred),
       body: [
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: Portrait(
-            context.app.session.portrait.style,
+            session.portrait.style,
             label: s.yourPhoto,
             height: 330 * heroScale(context),
             focusY: 0.35,
-            blur: _asOthers ? 15 : 0,
+            blur: blurred ? 15 : 0,
             zoom: 1.12,
             transition: const Duration(milliseconds: 700),
           ),
@@ -75,7 +71,10 @@ class _PhotoScreenState extends State<PhotoScreen> {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
-            children: [side(s.whatTheySee, true), side(s.whatISee, false)],
+            children: [
+              side(s.photoVisible, blur: false),
+              side(s.photoBlurred, blur: true),
+            ],
           ),
         ),
       ],

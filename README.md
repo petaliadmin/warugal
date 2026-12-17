@@ -52,13 +52,20 @@ nettes sur tous les écrans, et animables.
 `ConversationRepository` (`lib/data/repositories.dart`), puis les passer à
 `AppState`. Les écrans ne changent pas.
 
+## Règle de visibilité des photos
+
+La photo d'un membre est visible par tous les membres vérifiés. S'il choisit de
+la flouter, lui seul décide à qui la montrer, une personne à la fois. Le serveur
+devra appliquer cette règle et n'envoyer que l'image floutée : un flou posé
+seulement par l'app se contourne.
+
 ## Ce qui est simulé
 
 - Code SMS, vérification d'identité, invitation du wali.
 - Messages vocaux et lecture à voix haute : le micro et le son ne sont pas
   utilisés, aucune permission n'est demandée.
 - Réponses du partenaire, notifications, signalements.
-- Blocage des captures d'écran, annoncé à l'écran « Dévoiler les photos ».
+- Blocage des captures d'écran, annoncé quand une photo floutée est montrée.
 - Rien n'est enregistré : tout repart à zéro à la fermeture.
 
 ## Avant toute publication

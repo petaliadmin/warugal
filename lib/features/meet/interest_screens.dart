@@ -66,7 +66,10 @@ class NotificationsScreen extends StatelessWidget {
       body: [
         if (partner != null)
           NewsTile(
-            leading: Avatar(partner.portrait.style, blur: 4),
+            leading: Avatar(
+              partner.portrait.style,
+              blur: context.app.isPhotoHidden(partner) ? 4 : 0,
+            ),
             title: s.saidYes(partner.firstName),
             detail: s.youCanTalk,
             time: s.hour(14),

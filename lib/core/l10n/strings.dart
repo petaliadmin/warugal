@@ -72,11 +72,9 @@ abstract class Strings {
   String get stopRecording;
   String listening(int seconds);
   String get recorded;
-  String get photoTitle;
-  String get photoBody;
+  String photoTitle({required bool blurred});
+  String photoBody({required bool blurred});
   String get yourPhoto;
-  String get whatTheySee;
-  String get whatISee;
   String get keepPhoto;
   String get idImage;
   String get idTitle;
@@ -150,7 +148,6 @@ abstract class Strings {
   String waliOpinion(String name, Gender gender);
   String get twoPeople;
   String get noConversation;
-  String get unveilPhotos;
   String get waliReads;
   String get waliDoesNotRead;
   String get reportOrStop;
@@ -171,11 +168,6 @@ abstract class Strings {
   List<(String, List<String>)> get topics;
   String get tapQuestion;
   String photoOf(String name);
-  String get unveilTitle;
-  String get unveiledTitle;
-  String unveilBody(String name);
-  String get unveiledBody;
-  String get showFaces;
   String get notNow;
   String get keepTalking;
   String get blurAgain;
@@ -278,4 +270,18 @@ abstract class Strings {
   String get reportedBody;
   String get reportedDanger;
   String get stopTalking;
+  String get photoVisible;
+  String get photoBlurred;
+  String get blurredByChoice;
+  String askPhotoTitle(String name);
+  String get askPhotoBody;
+  String get askPhoto;
+  String get photoAskedTitle;
+  String photoAskedBody(String name);
+  String photoShownTitle(String name);
+  String get photoShownBody;
+  String showMineTitle(String name);
+  String get showMineBody;
+  String mineShownTitle(String name);
+  String get showMine;
 }

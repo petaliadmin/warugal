@@ -57,6 +57,7 @@ class ProfileScreen extends StatelessWidget {
         profile.familyInformed ? s.informed : s.notInformed,
       ),
     ];
+    final hidden = context.app.isPhotoHidden(profile);
     final insets = MediaQuery.paddingOf(context);
     return AppPage(
       child: Stack(
@@ -65,12 +66,20 @@ class ProfileScreen extends StatelessWidget {
             safeTop: false,
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              Portrait(
-                profile.portrait.style,
-                label: s.blurredPhotoOf(profile.firstName),
-                height: 270 * heroScale(context),
-                blur: 16,
-                zoom: 1.15,
+              Stack(
+                children: [
+                  Portrait(
+                    profile.portrait.style,
+                    label: hidden
+                        ? s.blurredPhotoOf(profile.firstName)
+                        : s.photoOf(profile.firstName),
+                    height: 270 * heroScale(context),
+                    blur: hidden ? 16 : 0,
+                    zoom: hidden ? 1.15 : 1,
+                  ),
+                  if (hidden)
+                    const Positioned(left: 24, bottom: 16, child: BlurredTag()),
+                ],
               ),
               Expanded(
                 child: Padding(

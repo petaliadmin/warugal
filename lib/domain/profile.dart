@@ -32,6 +32,7 @@ class Profile {
     this.openToPolygamy = false,
     this.familyInformed = true,
     this.voiceSeconds = 28,
+    this.photoBlurred = false,
   });
 
   final String id;
@@ -51,4 +52,7 @@ class Profile {
   final bool openToPolygamy;
   final bool familyInformed;
   final int voiceSeconds;
+
+  /// Cette personne a choisi de flouter sa photo. Visible par défaut.
+  final bool photoBlurred;
 }

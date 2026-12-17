@@ -34,4 +34,10 @@ class FakeConversationRepository implements ConversationRepository {
     await Future<void>.delayed(replyDelay);
     return Message(id: id, fromMe: false, text: text, voiceSeconds: seconds);
   }
+
+  @override
+  Future<bool> requestPhoto(String conversationId) async {
+    await Future<void>.delayed(replyDelay);
+    return true;
+  }
 }

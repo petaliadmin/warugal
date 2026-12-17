@@ -18,6 +18,7 @@ import '../../core/widgets/waveform.dart';
 import '../../domain/conversation.dart';
 import '../../domain/journey.dart';
 import '../../state/app_scope.dart';
+import '../../state/session.dart';
 import 'composer.dart';
 import 'message_bubble.dart';
 
@@ -118,6 +119,7 @@ class ConversationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final partner = conversation.partner;
+    final iAmBlurred = context.app.session.isOn(PrivacySetting.blurPhoto);
     final step = switch (conversation.stage) {
       JourneyStage.interest => 1,
       JourneyStage.exchange => 2,
@@ -140,14 +142,19 @@ class ConversationHeader extends StatelessWidget {
               const BackAction(),
               const SizedBox(width: 8),
               Tappable(
-                onTap: () =>
-                    context.push(Routes.unveil, arguments: conversation.id),
-                label: s.unveilPhotos,
+                // La photo floue, la sienne ou la mienne, se règle à part.
+                onTap: () => context.push(
+                  conversation.partnerPhotoHidden || iAmBlurred
+                      ? Routes.unveil
+                      : Routes.profile,
+                  arguments: conversation.id,
+                ),
+                label: s.photoOf(partner.firstName),
                 focusRadius: 24,
                 child: Avatar(
                   partner.portrait.style,
                   size: 48,
-                  blur: conversation.photosRevealed ? 0 : 3,
+                  blur: conversation.partnerPhotoHidden ? 3 : 0,
                 ),
               ),
               const SizedBox(width: 8),

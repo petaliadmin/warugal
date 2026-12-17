@@ -132,8 +132,26 @@ class Conversations extends ChangeNotifier {
     _notify();
   }
 
-  void setPhotosRevealed(String id, bool value) =>
-      _update(id, (c) => c.copyWith(photosRevealed: value));
+  /// Demande à voir la photo floutée du partenaire, qui décide seul.
+  Future<void> requestPhoto(String id) async {
+    final conversation = byId(id);
+    if (conversation == null ||
+        conversation.photoRequested ||
+        !conversation.partnerPhotoHidden) {
+      return;
+    }
+    _update(id, (c) => c.copyWith(photoRequested: true));
+    final accepted = await _repository.requestPhoto(id);
+    if (_disposed) return;
+    _update(
+      id,
+      (c) => c.copyWith(photoRequested: false, partnerPhotoShown: accepted),
+    );
+  }
+
+  /// Montre ou cache ma photo floutée à ce seul partenaire.
+  void setMyPhotoShown(String id, bool value) =>
+      _update(id, (c) => c.copyWith(myPhotoShown: value));
 
   void extend(String id) =>
       _update(id, (c) => c.copyWith(daysLeft: c.daysLeft + 15));

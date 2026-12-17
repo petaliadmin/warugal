@@ -13,4 +13,7 @@ abstract interface class ConversationRepository {
   /// Réponse suivante du partenaire. Remplacée par un flux temps réel quand le
   /// serveur existera.
   Future<Message> nextReply({required String conversationId, required int id});
+
+  /// Demande à voir une photo floutée. Vrai si la personne accepte.
+  Future<bool> requestPhoto(String conversationId);
 }

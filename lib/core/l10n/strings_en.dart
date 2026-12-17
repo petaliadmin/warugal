@@ -114,15 +114,14 @@ class StringsEn extends Strings {
   @override
   String get recorded => 'Recorded. Tap to start over';
   @override
-  String get photoTitle => 'Your photo stays blurred';
+  String photoTitle({required bool blurred}) =>
+      blurred ? 'Your photo is blurred' : 'Your photo is visible';
   @override
-  String get photoBody => 'It becomes clear when you both say yes.';
+  String photoBody({required bool blurred}) => blurred
+      ? 'You decide who sees it, one person at a time.'
+      : 'Verified members can see it. You can blur it.';
   @override
   String get yourPhoto => 'Your photo';
-  @override
-  String get whatTheySee => 'What they see';
-  @override
-  String get whatISee => 'What I see';
   @override
   String get keepPhoto => 'Keep this photo';
   @override
@@ -273,8 +272,6 @@ class StringsEn extends Strings {
   String get noConversation =>
       'No conversation yet. The next one starts with a yes on both sides.';
   @override
-  String get unveilPhotos => 'Unveil the photos';
-  @override
   String get waliReads => 'Uncle Moussa reads too';
   @override
   String get waliDoesNotRead => 'Only the two of you read this';
@@ -364,18 +361,6 @@ class StringsEn extends Strings {
   String get tapQuestion => 'Tap a question to send it.';
   @override
   String photoOf(String name) => '$name’s photo';
-  @override
-  String get unveilTitle => 'Show each other your faces?';
-  @override
-  String get unveiledTitle => 'Nice to meet you';
-  @override
-  String unveilBody(String name) =>
-      '$name has already said yes. Your photos open together.';
-  @override
-  String get unveiledBody =>
-      'Only the two of you see these photos. Screenshots are blocked.';
-  @override
-  String get showFaces => 'Yes, show them';
   @override
   String get notNow => 'Not now';
   @override
@@ -511,7 +496,7 @@ class StringsEn extends Strings {
   @override
   String get mySafety => 'My safety';
   @override
-  String get safetyNote => 'Blurred photo, discreet alerts';
+  String get safetyNote => 'Photo, alerts, presence';
   @override
   String get language => 'Language';
   @override
@@ -521,7 +506,7 @@ class StringsEn extends Strings {
   @override
   String get blurPhoto => 'Blurred photo';
   @override
-  String get blurPhotoNote => 'Clear only once you agree';
+  String get blurPhotoNote => 'You choose who to show it to';
   @override
   String get discreet => 'Discreet alerts';
   @override
@@ -603,4 +588,34 @@ class StringsEn extends Strings {
       'If you are in danger, first call your country’s emergency number or someone you trust.';
   @override
   String get stopTalking => 'Stop talking';
+  @override
+  String get photoVisible => 'Visible';
+  @override
+  String get photoBlurred => 'Blurred';
+  @override
+  String get blurredByChoice => 'Blurred, by choice';
+  @override
+  String askPhotoTitle(String name) => '$name keeps the photo blurred';
+  @override
+  String get askPhotoBody =>
+      'That is a personal choice. You can ask to see it, without insisting.';
+  @override
+  String get askPhoto => 'Ask to see it';
+  @override
+  String get photoAskedTitle => 'Request sent';
+  @override
+  String photoAskedBody(String name) => '$name is free to answer. No means no.';
+  @override
+  String photoShownTitle(String name) => '$name shows you the photo';
+  @override
+  String get photoShownBody =>
+      'It stays blurred for everyone else. Screenshots are blocked.';
+  @override
+  String showMineTitle(String name) => 'Show your photo to $name?';
+  @override
+  String get showMineBody => 'It stays blurred for other members.';
+  @override
+  String mineShownTitle(String name) => '$name can see your photo';
+  @override
+  String get showMine => 'Show my photo';
 }

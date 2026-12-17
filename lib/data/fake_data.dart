@@ -42,6 +42,7 @@ const fakeMen = [
     ),
     practice: _fivePrayers,
     voiceSeconds: 24,
+    photoBlurred: true,
   ),
   Profile(
     id: 'omar',
@@ -89,6 +90,7 @@ const fakeWomen = [
     ),
     practice: _fivePrayers,
     voiceSeconds: 22,
+    photoBlurred: true,
   ),
   Profile(
     id: 'mariama',

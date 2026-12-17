@@ -2,8 +2,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../state/app_scope.dart';
+import '../painting/app_icon.dart';
 import '../painting/figures.dart';
 import '../painting/scenes.dart';
+import '../theme/app_colors.dart';
+import 'app_label.dart';
 
 /// Photo de profil, floutée de [blur] pixels (0 = nette).
 ///
@@ -96,6 +100,34 @@ class Avatar extends StatelessWidget {
       focusY: 0.45,
       blur: blur,
       zoom: blur > 0 ? 1.2 : 1,
+    ),
+  );
+}
+
+/// Rappelle que le flou est le choix de la personne.
+class BlurredTag extends StatelessWidget {
+  const BlurredTag({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppIcon(WarugalIcons.blurredPhoto, size: 22),
+          const SizedBox(width: 8),
+          AppLabel(
+            context.s.blurredByChoice,
+            size: 15,
+            weight: FontWeight.w600,
+          ),
+        ],
+      ),
     ),
   );
 }
