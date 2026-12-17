@@ -26,6 +26,8 @@ flutter build apk --release
 
 L'intégration continue fait de même à chaque envoi sur `main` et met l'APK à
 disposition dans l'onglet *Actions* (`warugal-apk`).
+Elle le dépose aussi dans Google Drive, une fois le
+[script de dépôt](tool/drive/README.md) installé.
 
 En développement, un appui long sur le logo de l'écran « Langue » ouvre la
 liste de tous les écrans.

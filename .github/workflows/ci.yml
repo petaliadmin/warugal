@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,8 +34,20 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@v5
         with:
           name: warugal-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Déposer dans Google Drive
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DRIVE_DEPOT_URL: ${{ secrets.DRIVE_DEPOT_URL }}
+        run: |
+          if [[ -z "$DRIVE_DEPOT_URL" ]]; then
+            echo "::notice::Dépôt Drive non configuré, voir tool/drive/README.md"
+            exit 0
+          fi
+          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          tool/drive/deposer.sh build/app/outputs/flutter-apk/app-release.apk \
+            "warugal-$version-$GITHUB_RUN_NUMBER.apk"
