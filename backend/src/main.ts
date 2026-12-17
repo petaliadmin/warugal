@@ -5,7 +5,6 @@ import { AppModule } from './app.module.js';
 import { readConfig } from './config.js';
 import { configure } from './configure.js';
 
-// Vercel reconnaît NestJS à l'import ci-dessus : garder le démarrage ici.
 const config = readConfig();
 const app = await NestFactory.create<NestExpressApplication>(AppModule.with(config), {
   logger: ['error', 'warn', 'log'],

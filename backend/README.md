@@ -34,9 +34,10 @@ démarrer si `NODE_ENV=production`.
 
 ## Déployer sur Vercel
 
-Le projet Vercel pointe sur le dossier `backend` ; NestJS y est reconnu sans
-réglage, et chaque envoi sur `main` déploie. `vercel.json` place l'API à Paris,
-près de la base. Variables à définir : celles de `.env.example`, partie Supabase,
+Le projet Vercel `warugal-api` pointe sur le dossier `backend` et construit le
+`Dockerfile` ; chaque envoi sur `main` qui touche ce dossier déploie.
+`vercel.json` place l'API à Paris, près de la base. Le mode NestJS de Vercel ne
+convient pas : il ne charge pas NestJS 12 depuis `@nestjs/throttler`. Variables à définir : celles de `.env.example`, partie Supabase,
 avec `TRUST_PROXY=1`.
 
 La limite de débit est tenue par instance. Contre un envoi massif de SMS, garder
