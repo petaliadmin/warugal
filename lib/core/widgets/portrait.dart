@@ -1,0 +1,101 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import '../painting/figures.dart';
+import '../painting/scenes.dart';
+
+/// Photo de profil, floutée de [blur] pixels (0 = nette).
+///
+/// Le flou est agrandi légèrement pour masquer ses bords transparents.
+class Portrait extends StatelessWidget {
+  const Portrait(
+    this.style, {
+    super.key,
+    this.label,
+    this.width = double.infinity,
+    required this.height,
+    this.focusY = 0.3,
+    this.blur = 0,
+    this.zoom = 1,
+    this.transition = Duration.zero,
+    this.curve = Curves.ease,
+  });
+
+  final PortraitStyle style;
+  final String? label;
+  final double width;
+  final double height;
+
+  /// Position verticale du cadrage : 0 en haut, 1 en bas.
+  final double focusY;
+  final double blur;
+  final double zoom;
+
+  /// Durée du passage entre flou et net.
+  final Duration transition;
+  final Curve curve;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = Illustration(
+      PortraitScene(style),
+      label: label,
+      width: width,
+      height: height,
+      alignment: Alignment(0, focusY * 2 - 1),
+    );
+    if (blur == 0 && transition == Duration.zero && zoom == 1) return picture;
+    return ClipRect(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: blur),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : transition,
+        curve: curve,
+        child: picture,
+        builder: (context, sigma, child) => Transform.scale(
+          scale: zoom,
+          child: ImageFiltered(
+            enabled: sigma > 0.05,
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: sigma,
+              sigmaY: sigma,
+              tileMode: TileMode.decal,
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Portrait rond.
+class Avatar extends StatelessWidget {
+  const Avatar(
+    this.style, {
+    super.key,
+    this.label,
+    this.size = 56,
+    this.blur = 0,
+  });
+
+  final PortraitStyle style;
+  final String? label;
+  final double size;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) => ClipOval(
+    child: Portrait(
+      style,
+      label: label,
+      width: size,
+      height: size,
+      focusY: 0.45,
+      blur: blur,
+      zoom: blur > 0 ? 1.2 : 1,
+    ),
+  );
+}

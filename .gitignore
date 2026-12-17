@@ -1,0 +1,23 @@
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Éditeurs et systèmes
+.DS_Store
+.idea/
+*.iml
+*.log
+.vscode/
+
+# Secrets : ne jamais publier
+*.env
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
