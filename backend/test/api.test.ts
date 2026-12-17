@@ -2,11 +2,13 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
+import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import { prepareLocal } from '../dev/migrate.js';
+import { AppModule } from '../src/app.module.js';
 import { readConfig } from '../src/config.js';
-import { createApp } from '../src/create-app.js';
+import { configure } from '../src/configure.js';
 
 const admin = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
 const name = `warugal_test_${process.pid}`;
@@ -27,10 +29,10 @@ before(async () => {
   await runAdmin(`create database ${name}`);
   await prepareLocal(databaseUrl, false);
   db = new pg.Pool({ connectionString: databaseUrl });
-  app = await createApp(
-    readConfig({ DATABASE_URL: databaseUrl, AUTH_MODE: 'local', SMS_COUNTRIES: 'SN,FR', TRUST_PROXY: '1' }),
-    true,
-  );
+  const config = readConfig({
+    DATABASE_URL: databaseUrl, AUTH_MODE: 'local', SMS_COUNTRIES: 'SN,FR', TRUST_PROXY: '1',
+  });
+  app = configure(await NestFactory.create(AppModule.with(config), { logger: false }), config);
   await app.listen(0, '127.0.0.1');
   base = `${await app.getUrl()}/v1`;
 });
