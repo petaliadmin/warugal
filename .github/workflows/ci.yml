@@ -62,18 +62,32 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - name: Construire l'APK
+      - name: Construire les deux APK
         # Deux essais : un outil Android arrive parfois corrompu.
         env:
-          # Vide : l'APK utilise les données fictives.
-          API_URL: ${{ vars.API_URL }}
+          API_URL: ${{ vars.API_URL || 'https://warugal-api.vercel.app' }}
         run: |
-          build() { flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define=API_URL="$API_URL"; }
-          build || { echo "::warning::Échec, deuxième essai"; build; }
+          out=build/app/outputs/flutter-apk/app-release.apk
+          build() { flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" "$@"; }
+          twice() { build "$@" || { echo "::warning::Échec, deuxième essai"; build "$@"; }; }
+          mkdir -p apk
+          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          twice
+          cp "$out" "apk/warugal-demo-$version-$GITHUB_RUN_NUMBER.apk"
+          twice --dart-define=API_URL="$API_URL"
+          cp "$out" "apk/warugal-$version-$GITHUB_RUN_NUMBER.apk"
+          # L'adresse doit se trouver dans le second, et dans lui seul.
+          has() { unzip -p "$1" lib/arm64-v8a/libapp.so | grep -qaF "$API_URL"; }
+          has apk/warugal-"$version"-*.apk
+          ! has apk/warugal-demo-*.apk
       - uses: actions/upload-artifact@v5
         with:
           name: warugal-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: apk/warugal-[0-9]*.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: warugal-apk-demo
+          path: apk/warugal-demo-*.apk
       - name: Déposer dans Google Drive
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -83,6 +97,6 @@ jobs:
             echo "::notice::Dépôt Drive non configuré, voir tool/drive/README.md"
             exit 0
           fi
-          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
-          tool/drive/deposer.sh build/app/outputs/flutter-apk/app-release.apk \
-            "warugal-$version-$GITHUB_RUN_NUMBER.apk"
+          for apk in apk/*.apk; do
+            tool/drive/deposer.sh "$apk" "$(basename "$apk")"
+          done

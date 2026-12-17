@@ -26,7 +26,8 @@ flutter build apk --release
 ```
 
 L'intégration continue fait de même à chaque envoi sur `main` et met l'APK à
-disposition dans l'onglet *Actions* (`warugal-apk`).
+disposition dans l'onglet *Actions* : `warugal-apk` utilise l'API,
+`warugal-apk-demo` les données fictives.
 Elle le dépose aussi dans Google Drive, une fois le
 [script de dépôt](tool/drive/README.md) installé.
 
@@ -55,8 +56,8 @@ nettes sur tous les écrans, et animables.
 
 Les écrans ne connaissent que les contrats de `lib/data/repositories.dart`.
 `AppState()` y met des données fictives, `AppState.connected(url)` l'API. La
-variable `API_URL` du dépôt GitHub (Settings, Variables, Actions) choisit ce que
-contient l'APK construit par l'intégration continue.
+variable `API_URL` du dépôt GitHub (Settings, Variables, Actions) remplace
+l'adresse de l'API inscrite dans l'APK, `https://warugal-api.vercel.app`.
 
 Avec l'API, ce que le serveur ne gère pas encore est masqué : vocaux, photos
 envoyées, contrôle d'identité et wali. Les portraits restent des illustrations.
