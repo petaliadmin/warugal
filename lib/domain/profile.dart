@@ -35,6 +35,7 @@ class Profile {
     this.identityVerified = true,
     this.photoBlurred = false,
     this.photoId,
+    this.voiceId,
   });
 
   final String id;
@@ -65,4 +66,8 @@ class Profile {
 
   /// Vraie photo envoyée par la personne ; nulle : son illustration.
   final String? photoId;
+
+  /// Présentation vocale envoyée par la personne ; nulle avec les données
+  /// fictives, dont l'écoute est simulée.
+  final String? voiceId;
 }

@@ -193,6 +193,64 @@ class StringsFr extends Strings {
       'Votre profil et vos échanges restent enregistrés. '
       'Vous les retrouverez avec votre numéro.';
   @override
+  String get myIdentity => 'Mon identité';
+  @override
+  String identityNote(IdentityState state) => switch (state) {
+    IdentityState.none => 'Pas encore vérifiée',
+    IdentityState.pending => 'En cours de vérification',
+    IdentityState.approved => 'Vérifiée',
+    IdentityState.rejected => 'À refaire',
+  };
+  @override
+  String get idSelfieTitle => 'Maintenant, votre visage';
+  @override
+  String get idSelfieBody =>
+      'Un selfie de face, bien éclairé, sans lunettes de soleil. '
+      'L’équipe le compare à la photo de la pièce.';
+  @override
+  String get takeSelfie => 'Prendre le selfie';
+  @override
+  String get idPendingTitle => 'Merci, c’est envoyé';
+  @override
+  String get idPendingBody =>
+      'Une personne de l’équipe compare vos deux photos, en général sous '
+      '24 heures. Vous serez prévenu, et les photos seront effacées.';
+  @override
+  String get idApprovedTitle => 'Votre identité est vérifiée';
+  @override
+  String get idApprovedBody =>
+      'Votre profil porte la mention « Identité vérifiée ». '
+      'Vos photos de contrôle ont été effacées.';
+  @override
+  String get idRejectedTitle => 'Vérification à refaire';
+  @override
+  String idRejectedBody(String? note) =>
+      'L’équipe n’a pas pu valider vos photos'
+      '${note == null ? '' : ' : $note'}. '
+      'Recommencez avec une pièce bien lisible et un selfie net.';
+  @override
+  String get startAgain => 'Recommencer';
+  @override
+  String get contactTitle => 'Parler à l’équipe';
+  @override
+  String get contactBody =>
+      'Une question, un problème, une idée ? Écrivez-nous. Nous lisons '
+      'chaque message, et revenons vers vous au numéro de votre compte si besoin.';
+  @override
+  String get contactHint => 'Votre message';
+  @override
+  String get contactSend => 'Envoyer';
+  @override
+  String get contactSent => 'Merci, votre message est bien arrivé.';
+  @override
+  String get reportVoiceTitle => 'Racontez ce qui s’est passé';
+  @override
+  String reportVoiceBody(Gender other) =>
+      'Seule l’équipe écoutera ce message. '
+      '${other == Gender.man ? 'Il' : 'Elle'} n’en saura rien.';
+  @override
+  String get sendReport => 'Envoyer le signalement';
+  @override
   String get myPhotoBody =>
       'Une photo récente, de face, seule. Les autres membres ne voient jamais '
       'les informations cachées dans le fichier, comme le lieu.';
@@ -495,6 +553,8 @@ class StringsFr extends Strings {
   @override
   String get myIntro => 'Ma présentation';
   @override
+  String get noIntro => 'Pas encore enregistrée. Votre voix rassure.';
+  @override
   String voiceOf(int seconds) => 'Vocal de $seconds secondes';
   @override
   String get mySafety => 'Ma sécurité';
@@ -631,6 +691,7 @@ class StringsFr extends Strings {
     Failure.invalidMedia => 'Ce fichier n’a pas pu être envoyé. Essayez une autre photo ou réenregistrez.',
     Failure.microphoneDenied => 'Warugal n’a pas accès au micro. Autorisez-le dans les réglages du téléphone.',
     Failure.notFound => 'Ce contenu n’est plus disponible.',
+    Failure.alreadyVerified => 'Votre identité est déjà vérifiée.',
     Failure.unknown => 'Quelque chose n’a pas marché. Réessayez.',
   };
   @override

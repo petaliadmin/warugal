@@ -27,13 +27,13 @@ class _Photos implements PhotoSource {
   /// Réduite ici : 1280 px suffisent pour un portrait, et l'envoi ne pèse
   /// plus que quelques centaines de Ko sur un réseau 3G.
   @override
-  Future<Uint8List?> pick({required bool camera}) async {
+  Future<Uint8List?> pick({required bool camera, bool front = true}) async {
     final file = await _picker.pickImage(
       source: camera ? ImageSource.camera : ImageSource.gallery,
       maxWidth: 1280,
       maxHeight: 1280,
       imageQuality: 82,
-      preferredCameraDevice: CameraDevice.front,
+      preferredCameraDevice: front ? CameraDevice.front : CameraDevice.rear,
       requestFullMetadata: false,
     );
     return file?.readAsBytes();

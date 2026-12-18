@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../domain/conversation.dart';
+import '../domain/identity.dart';
 import '../domain/interest.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
@@ -90,6 +91,20 @@ abstract interface class MediaRepository {
   /// Envoie la photo du membre ; renvoie son identifiant.
   Future<String> uploadPhoto(Uint8List jpeg);
   Future<void> removePhoto();
+
+  /// Envoie la présentation vocale ; renvoie son identifiant.
+  Future<String> uploadVoice(Uint8List m4a, int seconds);
+  Future<void> removeVoice();
+
+  /// Pièce d'identité et selfie, en JPEG, pour une vérification par l'équipe.
+  Future<IdentityStatus> submitIdentity(Uint8List document, Uint8List selfie);
+  Future<IdentityStatus> identityStatus();
+
+  /// Message à l'équipe.
+  Future<void> contactTeam(String message);
+
+  /// Signale [memberId] en racontant ce qui s'est passé.
+  Future<void> reportByVoice(String memberId, Uint8List m4a, int seconds);
 
   /// Fichier [id] ; la version floutée d'une photo si [preview].
   Future<Uint8List> read(String id, {bool preview = false});

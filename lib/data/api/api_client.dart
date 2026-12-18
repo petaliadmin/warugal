@@ -68,17 +68,36 @@ class ApiClient {
     required String filename,
     required String contentType,
     Map<String, String> fields = const {},
+  }) => uploadAll(
+    method,
+    path,
+    files: [
+      (field: field, bytes: bytes, filename: filename, type: contentType),
+    ],
+    fields: fields,
+  );
+
+  /// Envoie plusieurs fichiers en une requête.
+  Future<Object?> uploadAll(
+    String method,
+    String path, {
+    required List<
+      ({String field, Uint8List bytes, String filename, String type})
+    >
+    files,
+    Map<String, String> fields = const {},
   }) => _withToken((token) async {
     final request = http.MultipartRequest(method, _url(path))
       ..fields.addAll(fields)
-      ..files.add(
-        http.MultipartFile.fromBytes(
-          field,
-          bytes,
-          filename: filename,
-          contentType: _mediaType(contentType),
-        ),
-      );
+      ..files.addAll([
+        for (final file in files)
+          http.MultipartFile.fromBytes(
+            file.field,
+            file.bytes,
+            filename: file.filename,
+            contentType: _mediaType(file.type),
+          ),
+      ]);
     return _decode(await _exchange(request, token, timeout * 3));
   });
 
@@ -199,6 +218,7 @@ class ApiClient {
     'already_extended' => Failure.alreadyExtended,
     'exchange_closed' => Failure.exchangeClosed,
     'invalid_media' => Failure.invalidMedia,
+    'already_verified' => Failure.alreadyVerified,
     'too_large' => Failure.invalidMedia,
     'photo_hidden' || 'not_found' => Failure.notFound,
     _ when status == 502 || status == 503 || status == 504 => Failure.offline,

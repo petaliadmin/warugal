@@ -18,6 +18,9 @@ enum Failure {
 
   /// Le micro est refusé ou indisponible.
   microphoneDenied,
+
+  /// L'identité est déjà vérifiée : rien à renvoyer.
+  alreadyVerified,
   notFound,
   unknown,
 }

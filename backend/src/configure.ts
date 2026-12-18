@@ -9,6 +9,8 @@ export function configure(app: NestExpressApplication, config: Config): NestExpr
   app.set('trust proxy', config.trustProxy);
   app.use(hidePoweredBy(), hsts(), noSniff(), referrerPolicy());
   app.useBodyParser('json', { limit: '32kb' });
+  // Formulaires de la page de modération.
+  app.useBodyParser('urlencoded', { limit: '8kb', extended: false });
   app.setGlobalPrefix('v1');
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),

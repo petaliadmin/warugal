@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../domain/conversation.dart';
 import '../../domain/failure.dart';
+import '../../domain/identity.dart';
 import '../../domain/interest.dart';
 import '../../domain/journey.dart';
 import '../../domain/localized.dart';
@@ -231,6 +232,69 @@ class ApiMediaRepository implements MediaRepository {
 
   @override
   Future<void> removePhoto() => _api.delete('me/photo');
+
+  @override
+  Future<String> uploadVoice(Uint8List m4a, int seconds) async {
+    final json = await _api.upload(
+      'PUT',
+      'me/voice',
+      field: 'audio',
+      bytes: m4a,
+      filename: 'presentation.m4a',
+      contentType: 'audio/mp4',
+      fields: {'seconds': '${seconds.clamp(1, 60)}'},
+    );
+    return (json! as Json)['id']! as String;
+  }
+
+  @override
+  Future<void> removeVoice() => _api.delete('me/voice');
+
+  @override
+  Future<IdentityStatus> submitIdentity(
+    Uint8List document,
+    Uint8List selfie,
+  ) async => identityFrom(
+    (await _api.uploadAll(
+          'PUT',
+          'me/identity',
+          files: [
+            (
+              field: 'document',
+              bytes: document,
+              filename: 'piece.jpg',
+              type: 'image/jpeg',
+            ),
+            (
+              field: 'selfie',
+              bytes: selfie,
+              filename: 'selfie.jpg',
+              type: 'image/jpeg',
+            ),
+          ],
+        ))!
+        as Json,
+  );
+
+  @override
+  Future<IdentityStatus> identityStatus() async =>
+      identityFrom((await _api.get('me/identity'))! as Json);
+
+  @override
+  Future<void> contactTeam(String message) =>
+      _api.post('support', {'message': message});
+
+  @override
+  Future<void> reportByVoice(String memberId, Uint8List m4a, int seconds) =>
+      _api.upload(
+        'POST',
+        'reports/voice',
+        field: 'audio',
+        bytes: m4a,
+        filename: 'signalement.m4a',
+        contentType: 'audio/mp4',
+        fields: {'memberId': memberId, 'seconds': '${seconds.clamp(1, 120)}'},
+      );
 
   @override
   Future<Uint8List> read(String id, {bool preview = false}) =>

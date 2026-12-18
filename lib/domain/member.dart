@@ -17,6 +17,8 @@ class Member {
     required this.privacy,
     this.identityVerified = false,
     this.photoId,
+    this.voiceId,
+    this.voiceSeconds,
   });
 
   final String firstName;
@@ -30,4 +32,8 @@ class Member {
 
   /// Photo envoyée au serveur ; nulle tant qu'il n'y en a pas.
   final String? photoId;
+
+  /// Présentation vocale, si le membre en a enregistré une.
+  final String? voiceId;
+  final int? voiceSeconds;
 }

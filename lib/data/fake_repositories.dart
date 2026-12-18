@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../domain/conversation.dart';
 import '../domain/failure.dart';
+import '../domain/identity.dart';
 import '../domain/interest.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
@@ -167,6 +168,31 @@ class FakeMediaRepository implements MediaRepository {
 
   @override
   Future<void> removePhoto() async {}
+
+  @override
+  Future<String> uploadVoice(Uint8List m4a, int seconds) async => 'locale';
+
+  @override
+  Future<void> removeVoice() async {}
+
+  @override
+  Future<IdentityStatus> submitIdentity(
+    Uint8List document,
+    Uint8List selfie,
+  ) async => const IdentityStatus(IdentityState.pending);
+
+  @override
+  Future<IdentityStatus> identityStatus() async => IdentityStatus.none;
+
+  @override
+  Future<void> contactTeam(String message) async {}
+
+  @override
+  Future<void> reportByVoice(
+    String memberId,
+    Uint8List m4a,
+    int seconds,
+  ) async {}
 
   @override
   Future<Uint8List> read(String id, {bool preview = false}) =>

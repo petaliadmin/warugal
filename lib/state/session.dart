@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/device.dart';
+import '../domain/identity.dart';
 import '../domain/localized.dart';
 import '../domain/member.dart';
 import '../domain/profile.dart';
@@ -23,6 +25,9 @@ class Session extends ChangeNotifier {
   bool _identityVerified = true;
   String? _photoId;
   Uint8List? _newPhoto;
+  String? _voiceId;
+  RecordedVoice? _newVoice;
+  IdentityStatus _identity = IdentityStatus.none;
   final Set<PrivacySetting> _privacy = {
     PrivacySetting.discreetAlerts,
     PrivacySetting.hidePresence,
@@ -38,6 +43,20 @@ class Session extends ChangeNotifier {
 
   /// Photo conservée par le serveur.
   String? get photoId => _photoId;
+
+  /// Vérification d'identité : vérifiée, en cours, à refaire, ou pas faite.
+  IdentityStatus get identity => _identityVerified
+      ? const IdentityStatus(IdentityState.approved)
+      : _identity;
+
+  /// Présentation vocale conservée par le serveur.
+  String? get voiceId => _voiceId;
+
+  /// Présentation enregistrée ici, pas encore envoyée.
+  RecordedVoice? get newVoice => _newVoice;
+
+  /// Il y a une présentation vocale : réelle, en attente, ou fictive.
+  bool get hasVoice => _voiceSeconds > 0;
 
   /// Photo choisie sur le téléphone, pas encore envoyée (pendant
   /// l'inscription, ou si le réseau a manqué).
@@ -83,6 +102,9 @@ class Session extends ChangeNotifier {
     _language = member.language;
     _identityVerified = member.identityVerified;
     _photoId = member.photoId;
+    _voiceId = member.voiceId;
+    // Une présentation enregistrée pendant l'inscription attend encore l'envoi.
+    _voiceSeconds = _newVoice?.seconds ?? member.voiceSeconds ?? 0;
     _privacy
       ..clear()
       ..addAll(member.privacy);
@@ -90,6 +112,24 @@ class Session extends ChangeNotifier {
 
   void setLanguage(AppLanguage value) => _set(() => _language = value);
   void setNewPhoto(Uint8List? bytes) => _set(() => _newPhoto = bytes);
+
+  void setIdentity(IdentityStatus status) => _set(() {
+    _identity = status;
+    _identityVerified = status.state == IdentityState.approved;
+  });
+
+  /// Présentation tout juste enregistrée.
+  void setNewVoice(RecordedVoice voice) => _set(() {
+    _newVoice = voice;
+    _voiceSeconds = voice.seconds;
+  });
+
+  /// La présentation est arrivée sur le serveur, ou a été retirée.
+  void voiceSaved(String? id, int seconds) => _set(() {
+    _voiceId = id;
+    _voiceSeconds = seconds;
+    _newVoice = null;
+  });
 
   /// La photo choisie est arrivée sur le serveur sous l'identifiant [id].
   void photoSaved(String? id) => _set(() {

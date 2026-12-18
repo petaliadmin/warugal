@@ -182,6 +182,64 @@ class StringsEn extends Strings {
       'Your profile and conversations stay saved. '
       'Sign in again with your number.';
   @override
+  String get myIdentity => 'My identity';
+  @override
+  String identityNote(IdentityState state) => switch (state) {
+    IdentityState.none => 'Not verified yet',
+    IdentityState.pending => 'Being checked',
+    IdentityState.approved => 'Verified',
+    IdentityState.rejected => 'To be done again',
+  };
+  @override
+  String get idSelfieTitle => 'Now, your face';
+  @override
+  String get idSelfieBody =>
+      'A selfie facing the camera, well lit, no sunglasses. '
+      'The team compares it with the photo on your document.';
+  @override
+  String get takeSelfie => 'Take the selfie';
+  @override
+  String get idPendingTitle => 'Thank you, it is sent';
+  @override
+  String get idPendingBody =>
+      'Someone from the team compares your two photos, usually within '
+      '24 hours. You will be told, and the photos will be erased.';
+  @override
+  String get idApprovedTitle => 'Your identity is verified';
+  @override
+  String get idApprovedBody =>
+      'Your profile shows “Identity verified”. '
+      'Your check photos have been erased.';
+  @override
+  String get idRejectedTitle => 'Check to be done again';
+  @override
+  String idRejectedBody(String? note) =>
+      'The team could not validate your photos'
+      '${note == null ? '' : ': $note'}. '
+      'Try again with a readable document and a sharp selfie.';
+  @override
+  String get startAgain => 'Start again';
+  @override
+  String get contactTitle => 'Talk to the team';
+  @override
+  String get contactBody =>
+      'A question, a problem, an idea? Write to us. We read every message, '
+      'and get back to you on your account number if needed.';
+  @override
+  String get contactHint => 'Your message';
+  @override
+  String get contactSend => 'Send';
+  @override
+  String get contactSent => 'Thank you, your message has arrived.';
+  @override
+  String get reportVoiceTitle => 'Tell us what happened';
+  @override
+  String reportVoiceBody(Gender other) =>
+      'Only the team will listen to this message. '
+      '${other == Gender.man ? 'He' : 'She'} will never know.';
+  @override
+  String get sendReport => 'Send the report';
+  @override
   String get myPhotoBody =>
       'A recent photo, facing the camera, alone. Other members never see the '
       'details hidden in the file, such as the place.';
@@ -489,6 +547,8 @@ class StringsEn extends Strings {
   @override
   String get myIntro => 'My introduction';
   @override
+  String get noIntro => 'Not recorded yet. Your voice reassures.';
+  @override
   String voiceOf(int seconds) => '$seconds-second voice message';
   @override
   String get mySafety => 'My safety';
@@ -626,6 +686,7 @@ class StringsEn extends Strings {
     Failure.microphoneDenied =>
       'Warugal cannot use the microphone. Allow it in your phone settings.',
     Failure.notFound => 'This is no longer available.',
+    Failure.alreadyVerified => 'Your identity is already verified.',
     Failure.unknown => 'Something went wrong. Try again.',
   };
   @override

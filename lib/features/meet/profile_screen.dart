@@ -14,9 +14,11 @@ import '../../core/widgets/pages.dart';
 import '../../core/widgets/portrait.dart';
 import '../../core/widgets/tappable.dart';
 import '../../core/widgets/waveform.dart';
+import '../../domain/failure.dart';
 import '../../domain/interest.dart';
 import '../../domain/profile.dart';
 import '../../state/app_scope.dart';
+import '../common/voice_playback.dart';
 import 'interests_screen.dart';
 import 'meet_tab.dart';
 
@@ -109,7 +111,10 @@ class ProfileScreen extends StatelessWidget {
                         AppLabel.muted(occupation.of(language)),
                       if (profile.voiceSeconds > 0) ...[
                         const SizedBox(height: 16),
-                        _VoicePlayer(seconds: profile.voiceSeconds),
+                        _VoicePlayer(
+                          seconds: profile.voiceSeconds,
+                          id: profile.voiceId,
+                        ),
                       ],
                       if (profile.quote case final quote?) ...[
                         const SizedBox(height: 16),
@@ -196,9 +201,12 @@ class _Fact extends StatelessWidget {
 }
 
 class _VoicePlayer extends StatefulWidget {
-  const _VoicePlayer({required this.seconds});
+  const _VoicePlayer({required this.seconds, this.id});
 
   final int seconds;
+
+  /// Son à télécharger ; nul : écoute simulée (données fictives).
+  final String? id;
 
   @override
   State<_VoicePlayer> createState() => _VoicePlayerState();
@@ -206,20 +214,36 @@ class _VoicePlayer extends StatefulWidget {
 
 class _VoicePlayerState extends State<_VoicePlayer> {
   bool _playing = false;
-  Timer? _timer;
+  VoicePlayback? _playback;
 
-  void _toggle() {
-    _timer?.cancel();
-    setState(() => _playing = !_playing);
-    if (!_playing) return;
-    _timer = Timer(const Duration(seconds: 4), () {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _playback ??= VoicePlayback(context.app.device.player, context.app.media);
+  }
+
+  Future<void> _toggle() async {
+    final app = context.app;
+    if (_playing) {
       setState(() => _playing = false);
-    });
+      return _playback!.stop();
+    }
+    setState(() => _playing = true);
+    try {
+      await _playback!.play(
+        id: widget.id,
+        onDone: () {
+          if (mounted) setState(() => _playing = false);
+        },
+      );
+    } on FailureException catch (error) {
+      app.check(error.failure);
+    }
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    unawaited(_playback?.stop());
     super.dispose();
   }
 
@@ -227,7 +251,7 @@ class _VoicePlayerState extends State<_VoicePlayer> {
   Widget build(BuildContext context) {
     final s = context.s;
     return Tappable(
-      onTap: _toggle,
+      onTap: () => unawaited(_toggle()),
       label: _playing ? s.pauseVoice : s.playVoice,
       child: Container(
         height: 64,

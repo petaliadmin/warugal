@@ -28,6 +28,8 @@ export interface MemberRow {
   identity_verified_at: Date | null;
   is_demo: boolean;
   photo_id: string | null;
+  voice_id: string | null;
+  voice_seconds: number | null;
 }
 
 /** Ce qu'un membre voit d'un autre. Jamais le numéro ni les réglages. */
@@ -48,6 +50,8 @@ export function toProfile(row: MemberRow, photoShown = false) {
     identityVerified: row.identity_verified_at !== null,
     /** Lue par `GET /media/{photoId}` ; nulle tant qu'aucune photo n'est envoyée. */
     photoId: row.photo_id,
+    /** Présentation vocale, lue par `GET /media/{id}`. */
+    voice: row.voice_id ? { id: row.voice_id, seconds: row.voice_seconds } : null,
     photoBlurred: row.blur_photo,
     photoShown: !row.blur_photo || photoShown,
   };

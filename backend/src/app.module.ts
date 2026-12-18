@@ -17,6 +17,9 @@ import { MembersService } from './members/members.service.js';
 import { InterestsController } from './proposals/interests.controller.js';
 import { ProposalsController } from './proposals/proposals.controller.js';
 import { ProposalsService } from './proposals/proposals.service.js';
+import { AdminController } from './admin/admin.controller.js';
+import { IdentityController } from './identity/identity.controller.js';
+import { IdentityService } from './identity/identity.service.js';
 import { MediaController } from './media/media.controller.js';
 import { MediaService } from './media/media.service.js';
 import { DevicesController } from './push/devices.controller.js';
@@ -36,7 +39,7 @@ export class AppModule {
       controllers: [
         HealthController, AuthController, MembersController,
         ProposalsController, ExchangesController, ReportsController,
-        MediaController, DevicesController, InterestsController,
+        MediaController, DevicesController, InterestsController, IdentityController, AdminController,
       ],
       providers: [
         { provide: CONFIG, useValue: config },
@@ -47,7 +50,7 @@ export class AppModule {
           useFactory: (db: Database) =>
             config.authMode === 'local' ? new LocalAuthGateway(db) : new SupabaseAuthGateway(config, db),
         },
-        MembersService, ProposalsService, ExchangesService, MediaService, Notifier,
+        MembersService, ProposalsService, ExchangesService, MediaService, Notifier, IdentityService,
         { provide: PUSH_SENDER, useValue: sender },
         { provide: APP_FILTER, useClass: ErrorFilter },
         // Le débit d'abord : un flot de faux jetons ne coûte alors presque rien.

@@ -18,7 +18,8 @@ interface Recipient {
 type Event =
   | { type: 'message'; exchangeId: string; from: string }
   | { type: 'interest' }
-  | { type: 'match'; exchangeId: string; from: string };
+  | { type: 'match'; exchangeId: string; from: string }
+  | { type: 'identity'; approved: boolean };
 
 /**
  * Prévient un membre sur son téléphone.
@@ -46,6 +47,10 @@ export class Notifier {
 
   match(to: string, from: string, exchangeId: string): Promise<void> {
     return this.notify(to, from, { type: 'match', exchangeId, from });
+  }
+
+  identity(to: string, approved: boolean): Promise<void> {
+    return this.notify(to, undefined, { type: 'identity', approved });
   }
 
   /** Ne lève jamais : une notification perdue ne doit pas faire échouer l'action. */
@@ -83,12 +88,16 @@ const texts = {
     message: (name: string) => `${name} vous a écrit.`,
     interest: 'Une personne s’intéresse à votre profil.',
     match: (name: string) => `Vous et ${name} pouvez maintenant échanger.`,
+    approved: 'Votre identité est vérifiée.',
+    rejected: 'Votre vérification d’identité est à refaire.',
   },
   en: {
     discreet: 'You have something new on Warugal.',
     message: (name: string) => `${name} sent you a message.`,
     interest: 'Someone is interested in your profile.',
     match: (name: string) => `You and ${name} can now talk.`,
+    approved: 'Your identity is verified.',
+    rejected: 'Your identity check needs to be done again.',
   },
 };
 
@@ -96,7 +105,9 @@ export function compose(event: Event, to: Pick<Recipient, 'language' | 'discreet
   const t = texts[to.language];
   const data: Record<string, string> = { type: event.type };
   if ('exchangeId' in event) data.exchangeId = event.exchangeId;
-  const body = to.discreet
+  const body = event.type === 'identity'
+    ? event.approved ? t.approved : t.rejected
+    : to.discreet
     ? t.discreet
     : event.type === 'message'
       ? t.message(name)

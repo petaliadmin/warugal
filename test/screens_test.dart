@@ -147,6 +147,15 @@ void main() {
     expect(state.account.signedIn, isFalse);
   });
 
+  testWidgets('un message à l’équipe part et le confirme', (tester) async {
+    await open(tester, Routes.contact);
+    await tester.enterText(find.byType(EditableText), 'Le code SMS tarde.');
+    await tester.pump();
+    await tester.tap(find.text('Envoyer'));
+    await settle(tester);
+    expect(find.text('Merci, votre message est bien arrivé.'), findsOneWidget);
+  });
+
   testWidgets('la langue change toute l’interface', (tester) async {
     final state = await open(tester, Routes.messages);
     state.session.setLanguage(AppLanguage.en);
@@ -238,7 +247,8 @@ class _Gallery implements PhotoSource {
   const _Gallery();
 
   @override
-  Future<Uint8List?> pick({required bool camera}) async => base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  );
+  Future<Uint8List?> pick({required bool camera, bool front = true}) async =>
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      );
 }

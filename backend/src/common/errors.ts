@@ -19,6 +19,7 @@ export type ErrorCode =
   | 'unauthorized'
   | 'profile_required'
   | 'identity_required'
+  | 'already_verified'
   | 'not_found'
   | 'already_matched'
   | 'too_many_exchanges'

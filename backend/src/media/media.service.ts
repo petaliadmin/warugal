@@ -19,12 +19,14 @@ export const isM4a = (bytes: Buffer): boolean =>
   bytes.length > 12 && bytes.toString('latin1', 4, 8) === 'ftyp';
 
 interface AccessRow {
-  kind: 'photo' | 'voice';
+  kind: 'photo' | 'voice' | 'identity';
   mime: string;
   content: Buffer;
   preview: Buffer | null;
   owner_id: string;
   current: boolean;
+  intro: boolean;
+  in_exchange: boolean;
   blur_photo: boolean;
   granted: boolean;
   related: boolean;
@@ -74,41 +76,81 @@ export class MediaService {
     });
   }
 
+  /** Remplace la présentation vocale du membre. */
+  async setVoice(memberId: string, audio: Buffer, seconds: number): Promise<{ id: string; seconds: number }> {
+    if (!isM4a(audio) || audio.length > maxVoiceBytes) {
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_media');
+    }
+    return this.db.transaction(async (tx) => {
+      const member = await tx.one<{ voice_id: string | null }>(
+        'select voice_id from app.members where id = $1 for update',
+        [memberId],
+      );
+      if (!member) throw new ApiError(HttpStatus.CONFLICT, 'profile_required');
+      const row = await tx.one<{ id: string }>(
+        `insert into app.media (owner_id, kind, mime, content, seconds)
+         values ($1, 'voice', $2, $3, $4) returning id`,
+        [memberId, voiceMime, audio, seconds],
+      );
+      await tx.many(
+        'update app.members set voice_id = $2, voice_seconds = $3, updated_at = now() where id = $1',
+        [memberId, row!.id, seconds],
+      );
+      if (member.voice_id) await deleteMedia(tx, member.voice_id);
+      return { id: row!.id, seconds };
+    });
+  }
+
+  async removeVoice(memberId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const member = await tx.one<{ voice_id: string | null }>(
+        'select voice_id from app.members where id = $1 for update',
+        [memberId],
+      );
+      if (!member?.voice_id) return;
+      await tx.many(
+        'update app.members set voice_id = null, voice_seconds = null, updated_at = now() where id = $1',
+        [memberId],
+      );
+      await deleteMedia(tx, member.voice_id);
+    });
+  }
+
   /**
    * Lit un fichier pour [viewerId], selon les règles de visibilité :
-   * - une photo n'est visible que de son propriétaire et des personnes qui
-   *   lui sont liées (proposition, intérêt ou échange) ;
+   * - une photo ou une présentation vocale n'est visible que de son
+   *   propriétaire et des personnes qui lui sont liées (proposition, intérêt
+   *   ou échange) ;
    * - la version nette d'une photo floutée exige l'accord de son propriétaire ;
-   * - un vocal n'est lisible que par les deux personnes de l'échange.
+   * - un vocal de message n'est lisible que par les deux personnes de l'échange ;
+   * - une pièce d'identité n'est jamais servie ici, pas même à son propriétaire.
    * Sinon, le fichier est « introuvable », sans en dire plus.
    */
   async read(viewerId: string, id: string, variant: Variant): Promise<MediaFile> {
     const row = await this.db.one<AccessRow>(
       `select f.kind, f.mime, f.content, f.preview, f.owner_id,
-         m.photo_id = f.id as current, m.blur_photo,
+         m.photo_id = f.id as current, m.voice_id = f.id as intro, m.blur_photo,
          exists (select from app.photo_grants g
                  where g.owner_id = f.owner_id and g.viewer_id = $2 and g.state = 'shown') as granted,
-         case f.kind
-           when 'photo' then
-             exists (select from app.daily_proposals d
-                     where d.member_id = $2 and d.profile_id = f.owner_id)
-             or exists (select from app.interests i
-                        where (i.from_id = f.owner_id and i.to_id = $2)
-                           or (i.from_id = $2 and i.to_id = f.owner_id))
-             or exists (select from app.exchanges e
-                        where (e.woman_id, e.man_id) in ((f.owner_id, $2), ($2, f.owner_id)))
-           else
-             exists (select from app.messages x join app.exchanges e on e.id = x.exchange_id
-                     where x.voice_id = f.id and $2 in (e.woman_id, e.man_id))
-         end as related
+         exists (select from app.daily_proposals d
+                 where d.member_id = $2 and d.profile_id = f.owner_id)
+           or exists (select from app.interests i
+                      where (i.from_id = f.owner_id and i.to_id = $2)
+                         or (i.from_id = $2 and i.to_id = f.owner_id))
+           or exists (select from app.exchanges e
+                      where (e.woman_id, e.man_id) in ((f.owner_id, $2), ($2, f.owner_id)))
+           as related,
+         exists (select from app.messages x join app.exchanges e on e.id = x.exchange_id
+                 where x.voice_id = f.id and $2 in (e.woman_id, e.man_id)) as in_exchange
        from app.media f join app.members m on m.id = f.owner_id
        where f.id = $1`,
       [id, viewerId],
     );
-    if (!row) throw new ApiError(HttpStatus.NOT_FOUND, 'not_found');
+    if (!row || row.kind === 'identity') throw new ApiError(HttpStatus.NOT_FOUND, 'not_found');
     const mine = row.owner_id === viewerId;
     if (row.kind === 'voice') {
-      if (!row.related) throw new ApiError(HttpStatus.NOT_FOUND, 'not_found');
+      const allowed = row.in_exchange || (row.intro && (mine || row.related));
+      if (!allowed) throw new ApiError(HttpStatus.NOT_FOUND, 'not_found');
       return { mime: row.mime, bytes: row.content };
     }
     if (!mine && (!row.current || !row.related)) throw new ApiError(HttpStatus.NOT_FOUND, 'not_found');

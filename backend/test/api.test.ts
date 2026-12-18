@@ -26,6 +26,7 @@ const admin = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:54
 const name = `warugal_test_${process.pid}`;
 const databaseUrl = Object.assign(new URL(admin), { pathname: `/${name}` }).toString();
 
+const adminPassword = 'un-mot-de-passe-de-moderation';
 let app: NestExpressApplication;
 let base: string;
 let db: pg.Pool;
@@ -43,6 +44,7 @@ before(async () => {
   db = new pg.Pool({ connectionString: databaseUrl });
   const config = readConfig({
     DATABASE_URL: databaseUrl, AUTH_MODE: 'local', SMS_COUNTRIES: 'SN,FR', TRUST_PROXY: '1',
+    ADMIN_PASSWORD: adminPassword,
   });
   app = configure(await NestFactory.create(AppModule.with(config, fakePush), { logger: false }), config);
   await app.listen(0, '127.0.0.1');
@@ -57,7 +59,7 @@ after(async () => {
 
 beforeEach(async () => {
   pushes.length = 0;
-  await db.query('truncate auth.users cascade; truncate app.reports');
+  await db.query('truncate auth.users cascade; truncate app.reports, app.support_messages');
 });
 
 interface Answer { status: number; body: any }
@@ -548,4 +550,117 @@ test('intérêts : chacun voit ceux qu’il a reçus et envoyés, et peut y rép
   // Awa retire son intérêt « sans suite ».
   assert.equal((await awa.call('DELETE', `/interests/${ali.id}`)).status, 204);
   assert.deepEqual((await lists(awa)).sent, []);
+});
+
+/** La page de modération, avec ou sans mot de passe. */
+async function moderation(path = '', init: RequestInit = {}, password = adminPassword) {
+  const response = await fetch(`${base}/admin${path}`, {
+    redirect: 'manual',
+    ...init,
+    headers: {
+      ...(init.headers as Record<string, string>),
+      'x-forwarded-for': `10.3.0.${requests++ & 255}`,
+      ...(password ? { authorization: `Basic ${Buffer.from(`equipe:${password}`).toString('base64')}` } : {}),
+    },
+  });
+  return { status: response.status, text: await response.text(), headers: response.headers };
+}
+
+/** Envoie un formulaire de la page, avec son jeton. */
+async function moderate(path: string, fields: Record<string, string>) {
+  const page = await moderation();
+  const csrf = /name="csrf" value="([0-9a-f]+)"/.exec(page.text)?.[1] ?? '';
+  return moderation(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csrf, ...fields }).toString(),
+  });
+}
+
+test('présentation vocale : écoutée par les profils liés seulement', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const stranger = await Member.join('Inconnu', 'man');
+  assert.equal((await awa.upload('PUT', '/me/voice', 'audio', voiceNote(), 'audio/mp4', { seconds: 90 })).status, 400);
+  const { status, body } = await awa.upload('PUT', '/me/voice', 'audio', voiceNote(), 'audio/mp4', { seconds: 24 });
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.deepEqual((await awa.call('GET', '/me')).body.voice, { id: body.id, seconds: 24 });
+  assert.equal((await awa.media(body.id)).status, 200);
+  assert.equal((await stranger.media(body.id)).status, 404);
+  await Promise.all([awa.today(), ali.today()]);
+  const seen = (await ali.today()).find((item) => item.profile.id === awa.id);
+  assert.deepEqual(seen.profile.voice, { id: body.id, seconds: 24 });
+  assert.equal((await ali.media(body.id)).status, 200);
+  assert.equal((await awa.call('DELETE', '/me/voice')).status, 204);
+  assert.equal((await awa.call('GET', '/me')).body.voice, null);
+  assert.equal((await ali.media(body.id)).status, 404);
+});
+
+test('identité : pièce et selfie vus par la modération seule, effacés après décision', async () => {
+  const awa = await Member.join('Awa', 'woman', {}, false);
+  assert.deepEqual((await awa.call('GET', '/me/identity')).body, { state: 'none', note: null });
+  const send = async () => {
+    const form = new FormData();
+    form.append('document', new Blob([new Uint8Array(await phonePhoto())], { type: 'image/jpeg' }), 'piece.jpg');
+    form.append('selfie', new Blob([new Uint8Array(await phonePhoto())], { type: 'image/jpeg' }), 'selfie.jpg');
+    const response = await fetch(`${base}/me/identity`, {
+      method: 'PUT', body: form,
+      headers: { authorization: `Bearer ${awa.token}`, 'x-forwarded-for': `10.4.0.${requests++ & 255}` },
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const first = await send();
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.state, 'pending');
+  const [{ document_id }] = (await db.query('select document_id from app.identity_checks')).rows;
+  assert.equal((await awa.media(document_id)).status, 404, 'pas même pour son propriétaire');
+
+  assert.equal((await moderation('', {}, '')).status, 401);
+  assert.equal((await moderation('', {}, 'mauvais-mot-de-passe-long')).status, 401);
+  const page = await moderation();
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Awa, \d+ ans/);
+  assert.match(page.headers.get('content-security-policy')!, /frame-ancestors 'none'/);
+  assert.equal((await moderation(`/media/${document_id}`)).status, 200);
+  const id = (await db.query('select id from app.identity_checks')).rows[0].id;
+  const forged = await moderation(`/identity/${id}`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'decision=approve',
+  });
+  assert.equal(forged.status, 403, 'formulaire sans jeton refusé');
+
+  assert.equal((await moderate(`/identity/${id}`, { decision: 'reject', note: 'Pièce illisible' })).status, 303);
+  assert.deepEqual((await awa.call('GET', '/me/identity')).body, { state: 'rejected', note: 'Pièce illisible' });
+  assert.equal((await db.query("select count(*)::int as n from app.media where kind = 'identity'")).rows[0].n, 0);
+
+  await send();
+  const again = (await db.query("select id from app.identity_checks where state = 'pending'")).rows[0].id;
+  await moderate(`/identity/${again}`, { decision: 'approve' });
+  assert.equal((await awa.call('GET', '/me')).body.identityVerified, true);
+  assert.equal((await awa.call('GET', '/me/identity')).body.state, 'approved');
+  assert.equal((await send()).body.code, 'already_verified');
+  assert.equal((await db.query("select count(*)::int as n from app.media where kind = 'identity'")).rows[0].n, 0);
+});
+
+test('signalement vocal et message à l’équipe arrivent à la modération', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  await Promise.all([awa.today(), ali.today()]);
+  const voice = await awa.upload('POST', '/reports/voice', 'audio', voiceNote(), 'audio/mp4', { memberId: ali.id, seconds: 12 });
+  assert.equal(voice.status, 204, JSON.stringify(voice.body));
+  const [report] = (await db.query('select id, voice_id, reason from app.reports')).rows;
+  assert.equal(report.reason, 'other');
+  assert.equal((await awa.media(report.voice_id)).status, 404, 'le vocal ne ressort pas par /media');
+
+  assert.equal((await awa.call('POST', '/support', { message: '  ' })).status, 400);
+  assert.equal((await awa.call('POST', '/support', { message: 'Je ne reçois pas le code SMS.' })).status, 204);
+  const page = await moderation();
+  assert.match(page.text, /Expliqué par la voix/);
+  assert.match(page.text, new RegExp(`/v1/admin/media/${report.voice_id}`));
+  assert.match(page.text, /Je ne reçois pas le code SMS\./);
+  assert.equal((await moderate(`/reports/${report.id}/handled`, {})).status, 303);
+  const [message] = (await db.query('select id from app.support_messages')).rows;
+  await moderate(`/support/${message.id}/handled`, {});
+  const after = await moderation();
+  assert.match(after.text, /Aucun signalement à traiter/);
+  assert.match(after.text, /Aucun message/);
 });

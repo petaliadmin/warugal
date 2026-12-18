@@ -24,7 +24,6 @@ class MeTab extends StatelessWidget {
     final s = context.s;
     final app = context.app;
     final session = app.session;
-    final connected = app.connected;
     Widget item(
       int order,
       WarugalIconData icon,
@@ -115,14 +114,20 @@ class MeTab extends StatelessWidget {
                 s.myInterestsNote(app.interests.waiting),
                 Routes.interests,
               ),
-              if (!connected)
-                item(
-                  0,
-                  WarugalIcons.mic,
-                  s.myIntro,
-                  s.voiceOf(session.voiceSeconds),
-                  Routes.voiceIntro,
-                ),
+              item(
+                1,
+                WarugalIcons.mic,
+                s.myIntro,
+                session.hasVoice ? s.voiceOf(session.voiceSeconds) : s.noIntro,
+                Routes.voiceIntro,
+              ),
+              item(
+                2,
+                WarugalIcons.verifiedId,
+                s.myIdentity,
+                s.identityNote(session.identity.state),
+                Routes.identity,
+              ),
               item(
                 2,
                 WarugalIcons.privacy,
@@ -137,14 +142,13 @@ class MeTab extends StatelessWidget {
                 session.language.label,
                 Routes.language,
               ),
-              if (!connected)
-                item(
-                  4,
-                  WarugalIcons.help,
-                  s.talkToUs,
-                  s.talkToUsNote,
-                  Routes.report,
-                ),
+              item(
+                4,
+                WarugalIcons.help,
+                s.talkToUs,
+                s.talkToUsNote,
+                Routes.contact,
+              ),
               const SizedBox(height: 8),
               TextAction(
                 s.signOut,

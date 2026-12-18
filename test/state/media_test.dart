@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:warugal/data/device.dart';
 import 'package:warugal/data/repositories.dart';
 import 'package:warugal/domain/failure.dart';
+import 'package:warugal/domain/identity.dart';
 import 'package:warugal/domain/localized.dart';
 import 'package:warugal/domain/member.dart';
 import 'package:warugal/domain/profile.dart';
@@ -37,6 +38,49 @@ class Files implements MediaRepository {
   @override
   Future<void> removePhoto() async => removed++;
 
+  final voices = <int>[];
+
+  @override
+  Future<String> uploadVoice(Uint8List m4a, int seconds) async {
+    if (failure case final failure?) throw FailureException(failure);
+    voices.add(seconds);
+    return 'voix-${voices.length}';
+  }
+
+  @override
+  Future<void> removeVoice() async => removed++;
+
+  final identities = <int>[];
+  final messages = <String>[];
+
+  @override
+  Future<IdentityStatus> submitIdentity(
+    Uint8List document,
+    Uint8List selfie,
+  ) async {
+    if (failure case final failure?) throw FailureException(failure);
+    identities.add(document.length + selfie.length);
+    return const IdentityStatus(IdentityState.pending);
+  }
+
+  IdentityStatus status = const IdentityStatus(
+    IdentityState.rejected,
+    note: 'Pièce illisible',
+  );
+
+  @override
+  Future<IdentityStatus> identityStatus() async => status;
+
+  @override
+  Future<void> contactTeam(String message) async => messages.add(message);
+
+  @override
+  Future<void> reportByVoice(
+    String memberId,
+    Uint8List m4a,
+    int seconds,
+  ) async => messages.add('signalement $memberId');
+
   @override
   Future<void> registerDevice(String token, String platform) async =>
       devices.add('$token $platform');
@@ -59,7 +103,8 @@ class Camera implements PhotoSource {
   Uint8List? next = Uint8List.fromList([1, 2, 3]);
 
   @override
-  Future<Uint8List?> pick({required bool camera}) async => next;
+  Future<Uint8List?> pick({required bool camera, bool front = true}) async =>
+      next;
 }
 
 class Push implements PushChannel {
@@ -272,5 +317,42 @@ void main() {
     final app = AppState(device: Device(photos: Camera()));
     expect(await app.choosePhoto(camera: true), isNull);
     expect(app.session.newPhoto, [1, 2, 3]);
+  });
+
+  test('la présentation vocale suit le même chemin que la photo', () async {
+    final files = Files();
+    final members = Registered(exists: false);
+    final app = connected(files: files, members: members);
+    await app.account.verify('123456');
+    final voice = RecordedVoice(Uint8List.fromList([0, 0, 0, 24]), 21);
+    expect(await app.saveIntro(voice), isNull);
+    expect(files.voices, isEmpty, reason: 'pas avant la fin de l’inscription');
+    expect(app.session.voiceSeconds, 21);
+    expect(await app.completeSignUp(), isNull);
+    expect(files.voices, [21]);
+    expect(app.session.voiceId, 'voix-1');
+    expect(app.session.newVoice, isNull);
+
+    files.failure = Failure.offline;
+    expect(await app.saveIntro(voice), Failure.offline);
+    expect(app.session.newVoice, isNotNull, reason: 'gardée pour réessayer');
+    files.failure = null;
+    expect(await app.removeIntro(), isNull);
+    expect(app.session.hasVoice, isFalse);
+  });
+
+  test('identité : état chargé à l’entrée, envoi des deux photos', () async {
+    final files = Files();
+    final app = connected(files: files);
+    await app.account.verify('123456');
+    await app.enter();
+    expect(app.session.identity.state, IdentityState.rejected);
+    expect(app.session.identity.note, 'Pièce illisible');
+    final bytes = Uint8List.fromList([1, 2]);
+    expect(await app.submitIdentity(bytes, bytes), isNull);
+    expect(files.identities, [4]);
+    expect(app.session.identity.state, IdentityState.pending);
+    expect(await app.contactTeam('  Bonjour  '), isNull);
+    expect(files.messages, ['Bonjour']);
   });
 }

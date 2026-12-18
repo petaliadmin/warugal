@@ -12,6 +12,7 @@ import '../../features/entry/welcome_screen.dart';
 import '../../features/home_shell.dart';
 import '../../features/journey/ending_screens.dart';
 import '../../features/journey/journey_screens.dart';
+import '../../features/me/contact_screens.dart';
 import '../../features/me/my_photo_screen.dart';
 import '../../features/me/report_screens.dart';
 import '../../features/me/settings_screens.dart';
@@ -56,6 +57,8 @@ final Map<String, WidgetBuilder> _screens = {
   Routes.myPhoto: (_) => const MyPhotoScreen(),
   Routes.safety: (_) => const SafetyScreen(),
   Routes.report: (_) => const ReportScreen(),
+  Routes.reportVoice: (_) => const ReportVoiceScreen(),
+  Routes.contact: (_) => const ContactScreen(),
   Routes.reported: (_) => const ReportedScreen(),
 };
 

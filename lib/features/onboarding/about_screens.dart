@@ -216,10 +216,7 @@ class DelayScreen extends StatelessWidget {
           order: delay.index,
           onTap: () {
             context.app.session.setDelay(delay);
-            // La voix n'est pas encore envoyée au serveur.
-            context.push(
-              context.app.connected ? Routes.photo : Routes.voiceIntro,
-            );
+            context.push(Routes.voiceIntro);
           },
         );
     return QuestionPage(

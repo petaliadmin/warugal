@@ -19,6 +19,8 @@ export interface Config {
   trustProxy: number;
   /** Compte de service Firebase. Absent : pas de notifications. */
   fcmServiceAccount: ServiceAccount | undefined;
+  /** Mot de passe de la page de modération. Absent : la page n'existe pas. */
+  adminPassword: string | undefined;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -70,5 +72,14 @@ export function readConfig(env: Env = process.env): Config {
     fcmServiceAccount: env.FCM_SERVICE_ACCOUNT?.trim()
       ? parseServiceAccount(env.FCM_SERVICE_ACCOUNT)
       : undefined,
+    adminPassword: adminPassword(env.ADMIN_PASSWORD),
   };
+}
+
+/** Assez long pour résister aux essais : la page montre des pièces d'identité. */
+function adminPassword(value: string | undefined): string | undefined {
+  const password = value?.trim();
+  if (!password) return undefined;
+  if (password.length < 16) throw new Error('ADMIN_PASSWORD doit faire au moins 16 caractères');
+  return password;
 }

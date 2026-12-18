@@ -16,8 +16,10 @@ import '../../core/widgets/pages.dart';
 import '../../core/widgets/portrait.dart';
 import '../../core/widgets/tappable.dart';
 import '../../core/widgets/waveform.dart';
+import '../../domain/failure.dart';
 import '../../domain/profile.dart';
 import '../../state/app_scope.dart';
+import '../common/voice_playback.dart';
 import 'swipe_card.dart';
 
 /// Onglet « Rencontrer » : un profil à la fois, trois par jour.
@@ -163,7 +165,7 @@ class _ProposalViewState extends State<_ProposalView> {
   final _card = GlobalKey<SwipeCardState>();
   bool _showHint = false;
   bool _playing = false;
-  Timer? _timer;
+  VoicePlayback? _playback;
 
   /// La carte était déjà visible sous la précédente : elle n'apparaît pas une
   /// seconde fois.
@@ -180,6 +182,7 @@ class _ProposalViewState extends State<_ProposalView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _wasBehind = context.app.proposals.canUndo;
+    _playback ??= VoicePlayback(context.app.device.player, context.app.media);
   }
 
   Future<void> _answer(Swipe swipe) async {
@@ -194,18 +197,30 @@ class _ProposalViewState extends State<_ProposalView> {
     }
   }
 
-  void _toggleVoice() {
-    _timer?.cancel();
-    setState(() => _playing = !_playing);
-    if (!_playing) return;
-    _timer = Timer(const Duration(seconds: 4), () {
+  /// Écoute ou arrête la présentation vocale de la personne.
+  Future<void> _toggleVoice() async {
+    final app = context.app;
+    final playback = _playback!;
+    if (_playing) {
       setState(() => _playing = false);
-    });
+      return playback.stop();
+    }
+    setState(() => _playing = true);
+    try {
+      await playback.play(
+        id: widget.profile.voiceId,
+        onDone: () {
+          if (mounted) setState(() => _playing = false);
+        },
+      );
+    } on FailureException catch (error) {
+      app.check(error.failure);
+    }
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    unawaited(_playback?.stop());
     super.dispose();
   }
 
@@ -216,7 +231,7 @@ class _ProposalViewState extends State<_ProposalView> {
     final card = _ProposalCard(
       profile: profile,
       playing: _playing,
-      onPlay: _toggleVoice,
+      onPlay: () => unawaited(_toggleVoice()),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

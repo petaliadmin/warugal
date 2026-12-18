@@ -1,4 +1,5 @@
 import '../../domain/failure.dart';
+import '../../domain/identity.dart';
 import '../../domain/localized.dart';
 import '../../domain/phone/phone_number.dart';
 import '../../domain/profile.dart';
@@ -100,6 +101,26 @@ abstract class Strings {
   String interestsLabel(int waiting);
   String get signOut;
   String get signOutNote;
+  String get myIdentity;
+  String identityNote(IdentityState state);
+  String get idSelfieTitle;
+  String get idSelfieBody;
+  String get takeSelfie;
+  String get idPendingTitle;
+  String get idPendingBody;
+  String get idApprovedTitle;
+  String get idApprovedBody;
+  String get idRejectedTitle;
+  String idRejectedBody(String? note);
+  String get startAgain;
+  String get contactTitle;
+  String get contactBody;
+  String get contactHint;
+  String get contactSend;
+  String get contactSent;
+  String get reportVoiceTitle;
+  String reportVoiceBody(Gender other);
+  String get sendReport;
   String get myPhotoBody;
   String get noPhotoYet;
   String get idImage;
@@ -222,6 +243,7 @@ abstract class Strings {
 
   // Moi et ma sécurité
   String get myIntro;
+  String get noIntro;
   String voiceOf(int seconds);
   String get mySafety;
   String get safetyNote;

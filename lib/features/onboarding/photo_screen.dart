@@ -24,8 +24,8 @@ class PhotoScreen extends StatefulWidget {
 class _PhotoScreenState extends State<PhotoScreen> {
   bool _busy = false;
 
-  /// Avec l'API, l'inscription se termine ici : le contrôle d'identité
-  /// n'existe pas encore côté serveur.
+  /// Avec l'API, le profil est enregistré ici ; vient ensuite la
+  /// vérification d'identité, qui peut attendre.
   Future<void> _next() async {
     final app = context.app;
     if (!app.connected) return context.push(Routes.identity);
@@ -33,7 +33,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
     final failure = await app.completeSignUp();
     if (!mounted) return;
     setState(() => _busy = false);
-    if (app.check(failure)) context.goHome(Routes.meet);
+    if (app.check(failure)) context.replace(Routes.identity);
   }
 
   @override

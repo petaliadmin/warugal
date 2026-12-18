@@ -72,12 +72,13 @@ class ReportScreen extends StatelessWidget {
         ),
       ],
       footer: [
-        if (!app.connected)
-          PrimaryButton(
-            s.explainByVoice,
-            icon: WarugalIcons.mic,
-            onTap: () => send(ReportReason.words),
-          ),
+        PrimaryButton(
+          s.explainByVoice,
+          icon: WarugalIcons.mic,
+          onTap: app.connected
+              ? () => context.push(Routes.reportVoice, arguments: id)
+              : () => send(ReportReason.words),
+        ),
         if (app.conversations.byId(id ?? '') != null || !app.connected)
           TextAction(
             s.stopWithoutReport,

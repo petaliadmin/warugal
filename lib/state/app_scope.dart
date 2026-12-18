@@ -83,6 +83,7 @@ class AppState {
 
   /// Le profil existe sur le serveur : une photo peut y être envoyée.
   bool _registered = false;
+  bool get registered => _registered;
 
   /// Notification reçue ou touchée : de quoi rafraîchir les écrans.
   final _pushes = StreamController<Map<String, String>>.broadcast();
@@ -122,6 +123,14 @@ class AppState {
     if (member == null) return false;
     _registered = true;
     session.restore(member);
+    if (connected && !member.identityVerified) {
+      // Seulement utile à l'écran « Moi » : un échec n'empêche pas d'entrer.
+      try {
+        session.setIdentity(await media.repository.identityStatus());
+      } on FailureException {
+        // Réessayé à la prochaine ouverture.
+      }
+    }
     await load();
     unawaited(_startPush());
     return true;
@@ -138,8 +147,53 @@ class AppState {
       await _enter();
     });
     if (failure == null && session.newPhoto != null) check(await _sendPhoto());
+    if (failure == null && session.newVoice != null) check(await _sendVoice());
     return failure;
   }
+
+  /// Garde la présentation enregistrée, puis l'envoie si le profil existe.
+  Future<Failure?> saveIntro(RecordedVoice voice) async {
+    session.setNewVoice(voice);
+    return connected && _registered ? _sendVoice() : null;
+  }
+
+  Future<Failure?> _sendVoice() => _try(() async {
+    final voice = session.newVoice;
+    if (voice == null) return;
+    final id = await media.repository.uploadVoice(voice.bytes, voice.seconds);
+    media.remember(id, voice.bytes);
+    session.voiceSaved(id, voice.seconds);
+  });
+
+  /// Envoie la pièce et le selfie à l'équipe.
+  Future<Failure?> submitIdentity(Uint8List document, Uint8List selfie) =>
+      _try(() async {
+        session.setIdentity(
+          await media.repository.submitIdentity(document, selfie),
+        );
+      });
+
+  Future<Failure?> contactTeam(String message) =>
+      _try(() => media.repository.contactTeam(message.trim()));
+
+  /// Signalement raconté de vive voix. Comme un signalement écrit, il ferme
+  /// l'échange et sépare les deux membres.
+  Future<Failure?> reportByVoice(String memberId, RecordedVoice voice) =>
+      _try(() async {
+        await media.repository.reportByVoice(
+          memberId,
+          voice.bytes,
+          voice.seconds,
+        );
+        unawaited(conversations.refresh());
+        unawaited(reloadProposals());
+        unawaited(reloadInterests());
+      });
+
+  Future<Failure?> removeIntro() => _try(() async {
+    if (connected) await media.repository.removeVoice();
+    session.voiceSaved(null, 0);
+  });
 
   /// Prend ou choisit une photo, puis l'envoie si le profil existe déjà.
   /// Pendant l'inscription, elle attend la fin de celle-ci.

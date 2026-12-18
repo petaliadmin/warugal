@@ -28,7 +28,8 @@ class Device {
 
 abstract interface class PhotoSource {
   /// Photo réduite à 1280 px au plus, en JPEG ; nulle si le membre renonce.
-  Future<Uint8List?> pick({required bool camera});
+  /// [front] : caméra de face (selfie), sinon celle de dos (une pièce).
+  Future<Uint8List?> pick({required bool camera, bool front = true});
 }
 
 /// Un vocal enregistré, au format AAC dans un fichier .m4a.
@@ -87,7 +88,8 @@ class NoPhotos implements PhotoSource {
   const NoPhotos();
 
   @override
-  Future<Uint8List?> pick({required bool camera}) async => null;
+  Future<Uint8List?> pick({required bool camera, bool front = true}) async =>
+      null;
 }
 
 class NoRecorder implements VoiceRecorder {

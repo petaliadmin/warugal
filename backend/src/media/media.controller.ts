@@ -1,7 +1,9 @@
 import {
-  Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Put, Query, Res,
+  Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Put, Query, Res,
   UploadedFile, UseInterceptors,
 } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsInt, Max, Min } from 'class-validator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -9,7 +11,13 @@ import type { Response } from 'express';
 import type {} from 'multer';
 import { UserId } from '../auth/auth.guard.js';
 import { ApiError } from '../common/errors.js';
-import { MediaService, type Variant } from './media.service.js';
+import { maxVoiceBytes, MediaService, type Variant } from './media.service.js';
+
+/** Durée de la présentation vocale, envoyée avec le son. */
+class VoiceIntroBody {
+  @Type(() => Number) @IsInt() @Min(1) @Max(60)
+  seconds!: number;
+}
 
 /** Le téléphone réduit la photo avant l'envoi ; 4 Mo laisse de la marge. */
 export const maxPhotoBytes = 4_000_000;
@@ -34,6 +42,26 @@ export class MediaController {
   @HttpCode(HttpStatus.NO_CONTENT)
   removePhoto(@UserId() me: string): Promise<void> {
     return this.media.removePhoto(me);
+  }
+
+  /** Présentation vocale, écoutée par les personnes à qui le profil est proposé. */
+  @Put('me/voice')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('audio', { limits: { fileSize: maxVoiceBytes, files: 1, fields: 2 } }))
+  async setVoice(
+    @UserId() me: string,
+    @Body() body: VoiceIntroBody,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file?.buffer.length) throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_media');
+    return this.media.setVoice(me, file.buffer, body.seconds);
+  }
+
+  @Delete('me/voice')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeVoice(@UserId() me: string): Promise<void> {
+    return this.media.removeVoice(me);
   }
 
   /**

@@ -1,4 +1,5 @@
 import '../../domain/conversation.dart';
+import '../../domain/identity.dart';
 import '../../domain/interest.dart';
 import '../../domain/journey.dart';
 import '../../domain/localized.dart';
@@ -69,6 +70,7 @@ Profile profileFrom(Json json) {
   final gender = _genders[json['gender']]!;
   final delay = _delays[json['marriageDelay']]!;
   final quote = json['quote'];
+  final voice = json['voice'] as Json?;
   return Profile(
     id: id,
     firstName: json['firstName']! as String,
@@ -86,8 +88,8 @@ Profile profileFrom(Json json) {
     children: (json['children'] as num?)?.toInt(),
     openToPolygamy: json['openToPolygamy'] as bool?,
     familyInformed: json['familyInformed'] as bool?,
-    // Les présentations vocales ne sont pas encore envoyées au serveur.
-    voiceSeconds: 0,
+    voiceSeconds: (voice?['seconds'] as num?)?.toInt() ?? 0,
+    voiceId: voice?['id'] as String?,
     identityVerified: json['identityVerified']! as bool,
     photoBlurred: json['photoBlurred']! as bool,
     photoId: json['photoId'] as String?,
@@ -109,6 +111,8 @@ Member memberFrom(Json json) {
     },
     identityVerified: json['identityVerified']! as bool,
     photoId: json['photoId'] as String?,
+    voiceId: (json['voice'] as Json?)?['id'] as String?,
+    voiceSeconds: ((json['voice'] as Json?)?['seconds'] as num?)?.toInt(),
   );
 }
 
@@ -121,6 +125,14 @@ Json memberToJson(Member member) => {
   'language': member.language.name,
   'blurPhoto': member.privacy.contains(PrivacySetting.blurPhoto),
 };
+
+IdentityStatus identityFrom(Json json) =>
+    IdentityStatus(switch (json['state']) {
+      'pending' => IdentityState.pending,
+      'approved' => IdentityState.approved,
+      'rejected' => IdentityState.rejected,
+      _ => IdentityState.none,
+    }, note: json['note'] as String?);
 
 InterestItem interestFrom(Json json) => InterestItem(
   profile: profileFrom(json['profile']! as Json),

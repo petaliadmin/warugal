@@ -37,6 +37,8 @@ abstract final class Routes {
   static const myPhoto = '/ma-photo';
   static const safety = '/securite';
   static const report = '/signaler';
+  static const reportVoice = '/signaler-voix';
+  static const contact = '/contact';
   static const reported = '/signal-recu';
 
   static const all = [
@@ -51,6 +53,6 @@ abstract final class Routes {
     bothSaidYes,
     messages, conversation, questions, unveil, offline,
     journey, checkpoint, engaged, farewell,
-    me, myPhoto, safety, report, reported,
+    me, myPhoto, safety, report, reportVoice, reported, contact,
   ];
 }

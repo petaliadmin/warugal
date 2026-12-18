@@ -54,3 +54,24 @@ export class UnsupportedImage extends Error {
     super('Format d’image non pris en charge');
   }
 }
+
+/**
+ * Pièce d'identité ou selfie, pour la modération : assez net pour lire la
+ * pièce (1600 px), sans métadonnées, et sans version floutée.
+ */
+export async function processIdentityImage(input: Buffer): Promise<Buffer> {
+  const source = sharp(input, { limitInputPixels: maxInputPixels, failOn: 'error' });
+  const format = await source.metadata().then((m) => m.format, () => undefined);
+  if (!format || !['jpeg', 'png', 'webp', 'heif'].includes(format)) {
+    throw new UnsupportedImage();
+  }
+  try {
+    return await source
+      .rotate()
+      .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch {
+    throw new UnsupportedImage();
+  }
+}
