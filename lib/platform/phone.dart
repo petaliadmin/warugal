@@ -157,6 +157,11 @@ const _firebase = (
   projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
 );
 
+/// Utilise les jetons FCM. Firebase leur préfère désormais l'inscription par
+/// identifiant d'installation (`register`), mais elle reste désactivée par
+/// défaut et l'envoi côté serveur n'est pas encore documenté pour elle : les
+/// jetons, dépréciés mais pris en charge, restent le choix sûr pour l'instant.
+// ignore_for_file: deprecated_member_use
 class _Push implements PushChannel {
   _Push._();
 
