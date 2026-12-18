@@ -8,6 +8,7 @@ import 'package:warugal/core/router/routes.dart';
 import 'package:warugal/data/device.dart';
 import 'package:warugal/domain/localized.dart';
 import 'package:warugal/domain/profile.dart';
+import 'package:warugal/features/meet/interest_screens.dart';
 import 'package:warugal/features/meet/swipe_card.dart';
 import 'package:warugal/state/app_scope.dart';
 import 'package:warugal/state/session.dart';
@@ -122,7 +123,7 @@ void main() {
     await tester.tap(find.text('Accepter'));
     await settle(tester);
     expect(state.interests.waiting, 0);
-    expect(find.textContaining('Vous avez dit oui'), findsWidgets);
+    expect(find.byType(BothSaidYesScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
   });
 
