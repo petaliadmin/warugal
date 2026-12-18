@@ -116,6 +116,36 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  testWidgets('accepter un intérêt reçu ouvre l’accord', (tester) async {
+    final state = await open(tester, Routes.interests);
+    expect(find.text('Reçus · 1'), findsOneWidget);
+    await tester.tap(find.text('Accepter'));
+    await settle(tester);
+    expect(state.interests.waiting, 0);
+    expect(find.textContaining('Vous avez dit oui'), findsWidgets);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('les intérêts envoyés montrent leur état', (tester) async {
+    await open(tester, Routes.interests);
+    await tester.tap(find.text('Envoyés'));
+    await settle(tester);
+    expect(find.textContaining('En attente de réponse'), findsOneWidget);
+    expect(find.text('Sans suite'), findsOneWidget);
+    await tester.tap(find.text('Retirer').first);
+    await settle(tester);
+    expect(find.textContaining('En attente de réponse'), findsNothing);
+  });
+
+  testWidgets('se déconnecter ramène à l’accueil', (tester) async {
+    final state = await open(tester, Routes.me);
+    await state.account.verify('123456');
+    await tester.ensureVisible(find.text('Se déconnecter'));
+    await tester.tap(find.text('Se déconnecter'));
+    await settle(tester);
+    expect(state.account.signedIn, isFalse);
+  });
+
   testWidgets('la langue change toute l’interface', (tester) async {
     final state = await open(tester, Routes.messages);
     state.session.setLanguage(AppLanguage.en);

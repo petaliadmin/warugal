@@ -14,8 +14,10 @@ import '../../core/widgets/pages.dart';
 import '../../core/widgets/portrait.dart';
 import '../../core/widgets/tappable.dart';
 import '../../core/widgets/waveform.dart';
+import '../../domain/interest.dart';
 import '../../domain/profile.dart';
 import '../../state/app_scope.dart';
+import 'interests_screen.dart';
 import 'meet_tab.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -134,7 +136,7 @@ class ProfileScreen extends StatelessWidget {
                       // Inutile une fois l'échange ouvert.
                       if (!context.app.connected ||
                           context.app.conversations.byId(profile.id) == null)
-                        InterestButton(profile: profile),
+                        _Answer(profile: profile),
                     ],
                   ),
                 ),
@@ -248,5 +250,34 @@ class _VoicePlayerState extends State<_VoicePlayer> {
         ),
       ),
     );
+  }
+}
+
+/// Bouton du bas : répondre à son intérêt, attendre sa réponse, ou dire le
+/// sien.
+class _Answer extends StatelessWidget {
+  const _Answer({required this.profile});
+
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final interests = context.app.interests;
+    bool among(List<InterestItem> items) =>
+        items.any((item) => item.profile.id == profile.id);
+    if (among(interests.received)) {
+      return PrimaryButton(
+        s.acceptInterest,
+        icon: WarugalIcons.interest,
+        background: AppColors.kola,
+        busy: interests.isBusy(profile.id),
+        onTap: () => acceptInterest(context, profile),
+      );
+    }
+    if (among(interests.sent)) {
+      return AppLabel.muted(s.waitingAnswer, align: TextAlign.center);
+    }
+    return InterestButton(profile: profile);
   }
 }

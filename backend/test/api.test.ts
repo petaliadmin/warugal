@@ -312,12 +312,12 @@ test('le parcours avance quand les deux acceptent, dans l’ordre', async () => 
   const ali = await Member.join('Ali', 'man');
   const id = await match(awa, ali);
   const agree = (m: Member, stage: string) => m.call('POST', `/exchanges/${id}/agreements`, { stage });
-  assert.equal((await agree(awa, 'engaged')).body.code, 'invalid_transition');
-  const mine = await agree(awa, 'families');
+  assert.equal((await agree(awa, 'families')).status, 400, 'la rencontre des familles n’existe plus');
+  const mine = await agree(awa, 'engaged');
   assert.equal(mine.body.stage, 'exchange');
   assert.equal(mine.body.iAgreed, true);
   assert.equal((await ali.exchange()).partnerAgreed, true);
-  assert.equal((await agree(ali, 'families')).body.stage, 'families');
+  assert.equal((await agree(ali, 'engaged')).body.stage, 'engaged');
   assert.equal((await awa.call('POST', `/exchanges/${id}/extension`)).body.code, 'invalid_transition');
 });
 
@@ -513,4 +513,39 @@ test('notifications : discrètes par défaut, jamais le contenu, jetons périmé
   assert.deepEqual(left, [token('ali'), token('awa')]);
   assert.equal((await ali.call('DELETE', `/me/devices/${token('ali')}`)).status, 204);
   assert.equal((await db.query('select count(*)::int as n from app.devices')).rows[0].n, 1);
+});
+
+test('intérêts : chacun voit ceux qu’il a reçus et envoyés, et peut y répondre', async () => {
+  const ali = await Member.join('Ali', 'man');
+  const awa = await Member.join('Awa', 'woman');
+  const khady = await Member.join('Khady', 'woman');
+  await Promise.all([ali.today(), awa.today(), khady.today()]);
+  await awa.call('POST', `/proposals/${ali.id}/interest`);
+  await khady.call('POST', `/proposals/${ali.id}/interest`);
+
+  const lists = async (m: Member) => (await m.call('GET', '/interests')).body;
+  const forAli = await lists(ali);
+  assert.deepEqual(forAli.received.map((i: any) => [i.profile.firstName, i.status]).sort(),
+    [['Awa', 'pending'], ['Khady', 'pending']]);
+  assert.deepEqual(forAli.sent, []);
+  assert.deepEqual((await lists(awa)).sent.map((i: any) => [i.profile.id, i.status]), [[ali.id, 'pending']]);
+
+  // Ali décline Awa : elle le voit « sans suite », sans savoir pourquoi.
+  assert.equal((await ali.call('POST', `/interests/${awa.id}/decline`)).status, 204);
+  assert.equal((await ali.call('POST', `/interests/${awa.id}/decline`)).status, 404);
+  assert.deepEqual((await lists(ali)).received.map((i: any) => i.profile.id), [khady.id]);
+  assert.equal((await lists(awa)).sent[0].status, 'closed');
+  assert.equal((await ali.call('POST', `/interests/${awa.id}/accept`)).status, 404, 'déjà décliné');
+
+  // Ali répond oui à Khady depuis la liste : l'échange s'ouvre.
+  const yes = await ali.call('POST', `/interests/${khady.id}/accept`);
+  assert.equal(yes.body.status, 'matched');
+  assert.ok(yes.body.exchangeId);
+  assert.deepEqual((await lists(ali)).received, []);
+  assert.deepEqual((await lists(khady)).sent, []);
+  assert.equal((await khady.exchange()).partner.id, ali.id);
+
+  // Awa retire son intérêt « sans suite ».
+  assert.equal((await awa.call('DELETE', `/interests/${ali.id}`)).status, 204);
+  assert.deepEqual((await lists(awa)).sent, []);
 });

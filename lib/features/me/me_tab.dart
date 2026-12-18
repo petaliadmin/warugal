@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../core/painting/app_icon.dart';
@@ -6,6 +8,7 @@ import '../../core/router/navigation.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_label.dart';
+import '../../core/widgets/buttons.dart';
 import '../../core/widgets/choice_tile.dart';
 import '../../core/widgets/headline.dart';
 import '../../core/widgets/pages.dart';
@@ -19,8 +22,9 @@ class MeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final session = context.app.session;
-    final connected = context.app.connected;
+    final app = context.app;
+    final session = app.session;
+    final connected = app.connected;
     Widget item(
       int order,
       WarugalIconData icon,
@@ -104,6 +108,13 @@ class MeTab extends StatelessWidget {
                 session.photoId == null ? s.noPhotoYet : s.myPhotoBody,
                 Routes.myPhoto,
               ),
+              item(
+                1,
+                WarugalIcons.interest,
+                s.myInterests,
+                s.myInterestsNote(app.interests.waiting),
+                Routes.interests,
+              ),
               if (!connected)
                 item(
                   0,
@@ -111,14 +122,6 @@ class MeTab extends StatelessWidget {
                   s.myIntro,
                   s.voiceOf(session.voiceSeconds),
                   Routes.voiceIntro,
-                ),
-              if (!connected)
-                item(
-                  1,
-                  WarugalIcons.wali,
-                  s.myWali,
-                  session.hasWali ? s.waliName : s.noWali,
-                  session.hasWali ? Routes.myWali : Routes.inviteWali,
                 ),
               item(
                 2,
@@ -142,6 +145,13 @@ class MeTab extends StatelessWidget {
                   s.talkToUsNote,
                   Routes.report,
                 ),
+              const SizedBox(height: 8),
+              TextAction(
+                s.signOut,
+                color: AppColors.kola,
+                onTap: () => unawaited(app.signOut()),
+              ),
+              AppLabel.muted(s.signOutNote, size: 14, align: TextAlign.center),
             ]),
           ),
         ),

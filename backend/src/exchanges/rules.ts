@@ -5,11 +5,15 @@ import type { MemberRow } from '../members/member.js';
 export const maxOpenExchanges = 2;
 export const extensionDays = 15;
 
-export const stages = ['exchange', 'families', 'engaged'] as const;
-export type Stage = (typeof stages)[number];
+/**
+ * L'échange mène directement aux fiançailles. `families` (rencontre des
+ * familles) reste dans la base pour les anciens échanges, qui la sautent.
+ */
+export type Stage = 'exchange' | 'families' | 'engaged';
 
 /** Étape qui suit, ou `undefined` au bout du parcours. */
-export const nextStage = (stage: Stage): Stage | undefined => stages[stages.indexOf(stage) + 1];
+export const nextStage = (stage: Stage): Stage | undefined =>
+  stage === 'engaged' ? undefined : 'engaged';
 
 /**
  * Verrouille les membres, toujours dans le même ordre : deux réponses

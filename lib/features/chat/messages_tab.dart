@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/painting/app_icon.dart';
-import '../../core/painting/figures.dart';
 import '../../core/painting/portrait_styles.dart';
 import '../../core/router/navigation.dart';
 import '../../core/router/routes.dart';
@@ -56,20 +55,6 @@ class MessagesTab extends StatelessWidget {
             highlighted: c.unread,
             order: i,
             onTap: () => context.push(Routes.conversation, arguments: c.id),
-          ),
-        if (app.session.hasWali)
-          NewsTile(
-            leading: const Avatar(Portraits.moussa, size: 64),
-            title: s.waliYours,
-            detail: conversations.isEmpty
-                ? null
-                : s.waliOpinion(
-                    conversations.first.partner.firstName,
-                    conversations.first.partner.gender,
-                  ),
-            time: s.tuesday,
-            order: conversations.length,
-            onTap: () => context.push(Routes.myWali),
           ),
         if (conversations.length != 1)
           Padding(

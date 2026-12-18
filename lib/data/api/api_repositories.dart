@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../domain/conversation.dart';
 import '../../domain/failure.dart';
+import '../../domain/interest.dart';
 import '../../domain/journey.dart';
 import '../../domain/localized.dart';
 import '../../domain/member.dart';
@@ -106,6 +107,30 @@ class ApiProfileRepository implements ProfileRepository {
   @override
   Future<void> undo(String profileId) =>
       _api.delete('proposals/$profileId/decision');
+
+  @override
+  Future<InterestLists> interests({required Gender seeking}) async {
+    final json = (await _api.get('interests'))! as Json;
+    List<InterestItem> items(String key) => [
+      for (final item in (json[key]! as List<Object?>).cast<Json>())
+        interestFrom(item),
+    ];
+    return (received: items('received'), sent: items('sent'));
+  }
+
+  @override
+  Future<bool> acceptInterest(String memberId) async {
+    final json = await _api.post('interests/$memberId/accept');
+    return (json! as Json)['status'] == 'matched';
+  }
+
+  @override
+  Future<void> declineInterest(String memberId) =>
+      _api.post('interests/$memberId/decline');
+
+  @override
+  Future<void> withdrawInterest(String memberId) =>
+      _api.delete('interests/$memberId');
 }
 
 class ApiConversationRepository implements ConversationRepository {

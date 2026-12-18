@@ -16,6 +16,7 @@ import '../../features/me/my_photo_screen.dart';
 import '../../features/me/report_screens.dart';
 import '../../features/me/settings_screens.dart';
 import '../../features/meet/interest_screens.dart';
+import '../../features/meet/interests_screen.dart';
 import '../../features/meet/profile_screen.dart';
 import '../../features/onboarding/about_screens.dart';
 import '../../features/onboarding/photo_screen.dart';
@@ -37,12 +38,12 @@ final Map<String, WidgetBuilder> _screens = {
   Routes.voiceIntro: (_) => const VoiceIntroScreen(),
   Routes.photo: (_) => const PhotoScreen(),
   Routes.identity: (_) => const IdentityScreen(),
-  Routes.inviteWali: (_) => const InviteWaliScreen(),
   for (final tab in HomeShell.tabs) tab: (_) => HomeShell(initialTab: tab),
   Routes.profile: (_) => const ProfileScreen(),
   Routes.interestSent: (_) => const InterestSentScreen(),
   Routes.doneForToday: (_) => const HomeShell(doneForToday: true),
   Routes.notifications: (_) => const NotificationsScreen(),
+  Routes.interests: (_) => const InterestsScreen(),
   Routes.bothSaidYes: (_) => const BothSaidYesScreen(),
   Routes.conversation: (_) => const ConversationScreen(),
   Routes.questions: (_) => const QuestionsScreen(),
@@ -50,14 +51,10 @@ final Map<String, WidgetBuilder> _screens = {
   Routes.offline: (_) => const OfflineScreen(),
   Routes.journey: (_) => const JourneyScreen(),
   Routes.checkpoint: (_) => const CheckpointScreen(),
-  Routes.meeting: (_) => const MeetingScreen(),
-  Routes.meetingSet: (_) => const MeetingSetScreen(),
   Routes.engaged: (_) => const EngagedScreen(),
   Routes.farewell: (_) => const FarewellScreen(),
   Routes.myPhoto: (_) => const MyPhotoScreen(),
   Routes.safety: (_) => const SafetyScreen(),
-  Routes.myWali: (_) => const MyWaliScreen(),
-  Routes.waliSpace: (_) => const WaliSpaceScreen(),
   Routes.report: (_) => const ReportScreen(),
   Routes.reported: (_) => const ReportedScreen(),
 };

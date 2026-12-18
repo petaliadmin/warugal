@@ -15,6 +15,7 @@ import '../domain/localized.dart';
 import '../domain/profile.dart';
 import 'account.dart';
 import 'conversations.dart';
+import 'interests.dart';
 import 'media.dart';
 import 'proposals.dart';
 import 'session.dart';
@@ -34,6 +35,7 @@ class AppState {
   }) : session = session ?? Session(),
        account = Account(auth),
        proposals = Proposals(profiles),
+       interests = Interests(profiles),
        conversations = Conversations(
          conversations ?? FakeConversationRepository(),
        ),
@@ -67,6 +69,7 @@ class AppState {
   final Session session;
   final Account account;
   final Proposals proposals;
+  final Interests interests;
   final Conversations conversations;
   final MemberRepository _members;
   final MediaLoader media;
@@ -75,7 +78,7 @@ class AppState {
   final Device device;
 
   /// Vrai avec l'API. Ce que le serveur ne gère pas encore est alors masqué :
-  /// contrôle d'identité et wali.
+  /// contrôle d'identité et présentation vocale.
   final bool connected;
 
   /// Le profil existe sur le serveur : une photo peut y être envoyée.
@@ -204,6 +207,7 @@ class AppState {
   void _followAccount() {
     if (account.signedIn) return;
     _registered = false;
+    interests.clear();
     if (!_pushStarted) return;
     _pushStarted = false;
     for (final subscription in _subscriptions) {
@@ -216,7 +220,11 @@ class AppState {
   /// Charge les données qui dépendent du membre connecté.
   Future<void> load() {
     final seeking = session.gender.other;
-    return Future.wait([proposals.load(seeking), conversations.load(seeking)]);
+    return Future.wait([
+      proposals.load(seeking),
+      conversations.load(seeking),
+      interests.load(seeking),
+    ]);
   }
 
   /// Recharge les profils, après une coupure ou au changement de jour.
@@ -242,6 +250,15 @@ class AppState {
     ),
   );
 
+  /// Se déconnecte : les jetons sont effacés du téléphone, et l'app revient
+  /// à l'accueil. Le profil reste sur le serveur.
+  Future<void> signOut() => account.signOut();
+
+  /// Recharge les intérêts : à l'ouverture de leur écran, ou après une
+  /// notification.
+  Future<Failure?> reloadInterests() =>
+      _try(() => interests.load(session.gender.other));
+
   Future<Failure?> deleteAccount() => _try(() async {
     await _members.deleteAccount();
     await account.signOut();
@@ -261,6 +278,9 @@ class AppState {
     final known = [
       ...proposals.all,
       for (final c in conversations.items) c.partner,
+      for (final item in [...interests.received, ...interests.sent])
+        item.profile,
+      ...interests.accepted,
     ];
     final partner = id == null ? null : conversations.byId(id)?.partner;
     return partner ??
@@ -289,6 +309,7 @@ class AppState {
     session.dispose();
     account.dispose();
     proposals.dispose();
+    interests.dispose();
     conversations.dispose();
     notice.dispose();
   }
@@ -303,6 +324,7 @@ class AppScope extends InheritedNotifier<Listenable> {
           state.session,
           state.account,
           state.proposals,
+          state.interests,
           state.conversations,
         ]),
       );

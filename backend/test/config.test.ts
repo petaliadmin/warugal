@@ -14,9 +14,9 @@ test('une variable absente arrête le démarrage', () => {
   assert.equal(readConfig(supabase).supabaseUrl, 'https://x.supabase.co');
 });
 
-test('les facilités de développement sont interdites en production', () => {
-  for (const extra of [{ AUTH_MODE: 'local' }, { DEMO_PARTNERS: 'true' }]) {
-    assert.throws(() => readConfig({ ...supabase, NODE_ENV: 'production', ...extra }), /interdits/);
-  }
+test('la connexion sans SMS est interdite en production', () => {
+  assert.throws(() => readConfig({ ...supabase, NODE_ENV: 'production', AUTH_MODE: 'local' }), /interdit/);
+  // Profils de démonstration complaisants : permis pendant les tests.
+  assert.equal(readConfig({ ...supabase, NODE_ENV: 'production', DEMO_PARTNERS: 'true' }).demoPartners, true);
   assert.equal(readConfig({ ...supabase, NODE_ENV: 'production' }).requireIdentity, true);
 });

@@ -25,6 +25,7 @@ class _LiveSyncState extends State<LiveSync> with WidgetsBindingObserver {
   Timer? _timer;
   StreamSubscription<Object?>? _pushes;
   bool _running = false;
+  int _ticks = 0;
   int _day = DateTime.now().toUtc().day;
 
   @override
@@ -32,7 +33,10 @@ class _LiveSyncState extends State<LiveSync> with WidgetsBindingObserver {
     super.initState();
     if (!widget.state.connected) return;
     WidgetsBinding.instance.addObserver(this);
-    _pushes = widget.state.pushes.listen((_) => unawaited(_sync()));
+    _pushes = widget.state.pushes.listen((_) {
+      _ticks = 0;
+      unawaited(_sync());
+    });
     _start();
   }
 
@@ -60,6 +64,8 @@ class _LiveSyncState extends State<LiveSync> with WidgetsBindingObserver {
         return;
       }
       await state.conversations.refresh();
+      // Les intérêts changent moins vite : une fois sur trois suffit.
+      if (_ticks++ % 3 == 0) await state.reloadInterests();
       final day = DateTime.now().toUtc().day;
       if (day != _day && await state.reloadProposals() == null) _day = day;
     } finally {

@@ -57,7 +57,7 @@ class Message {
   );
 }
 
-/// Échange entre le membre et un partenaire, suivi ou non par un wali.
+/// Échange entre le membre et un partenaire.
 class Conversation {
   const Conversation({
     required this.id,

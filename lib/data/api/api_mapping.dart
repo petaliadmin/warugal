@@ -1,4 +1,5 @@
 import '../../domain/conversation.dart';
+import '../../domain/interest.dart';
 import '../../domain/journey.dart';
 import '../../domain/localized.dart';
 import '../../domain/member.dart';
@@ -21,7 +22,8 @@ const _delays = {
 };
 const _stages = {
   'exchange': JourneyStage.exchange,
-  'families': JourneyStage.families,
+  // Ancienne étape « rencontre des familles », retirée : encore un échange.
+  'families': JourneyStage.exchange,
   'engaged': JourneyStage.engaged,
 };
 const _practices = {
@@ -119,6 +121,14 @@ Json memberToJson(Member member) => {
   'language': member.language.name,
   'blurPhoto': member.privacy.contains(PrivacySetting.blurPhoto),
 };
+
+InterestItem interestFrom(Json json) => InterestItem(
+  profile: profileFrom(json['profile']! as Json),
+  status: json['status'] == 'pending'
+      ? InterestStatus.pending
+      : InterestStatus.closed,
+  sentAt: DateTime.parse(json['sentAt']! as String).toLocal(),
+);
 
 Message messageFrom(Json json) {
   final voice = json['voice'] as Json?;

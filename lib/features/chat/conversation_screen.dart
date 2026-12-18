@@ -158,7 +158,7 @@ Conversation? currentConversation(BuildContext context) {
   return id == null ? conversations.items.firstOrNull : conversations.byId(id);
 }
 
-/// Nom, wali, signalement et avancée du parcours.
+/// Nom, signalement et avancée du parcours.
 class ConversationHeader extends StatelessWidget {
   const ConversationHeader({super.key, required this.conversation});
 
@@ -172,8 +172,7 @@ class ConversationHeader extends StatelessWidget {
     final step = switch (conversation.stage) {
       JourneyStage.interest => 1,
       JourneyStage.exchange => 2,
-      JourneyStage.families => 3,
-      JourneyStage.engaged || JourneyStage.closed => 4,
+      JourneyStage.engaged || JourneyStage.closed => 3,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -212,12 +211,7 @@ class ConversationHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Headline(partner.firstName, size: 24),
-                    AppLabel.muted(
-                      context.app.session.waliCanRead
-                          ? s.waliReads
-                          : s.waliDoesNotRead,
-                      size: 14,
-                    ),
+                    AppLabel.muted(s.privateExchange, size: 14),
                   ],
                 ),
               ),
@@ -243,7 +237,7 @@ class ConversationHeader extends StatelessWidget {
                 ExcludeSemantics(
                   child: ProgressBand(
                     done: step,
-                    total: 4,
+                    total: 3,
                     label: '',
                     width: 96,
                     height: 22,
@@ -252,7 +246,7 @@ class ConversationHeader extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: AppLabel(
-                    s.stepOf(step, 4),
+                    s.stepOf(step, 3),
                     size: 16,
                     weight: FontWeight.w600,
                     color: AppColors.white,

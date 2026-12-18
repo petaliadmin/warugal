@@ -135,6 +135,53 @@ class StringsEn extends Strings {
   @override
   String get myPhoto => 'My photo';
   @override
+  String get privateExchange => 'Private, just the two of you';
+  @override
+  String get interestsTitle => 'Interests';
+  @override
+  String get interestsReceived => 'Received';
+  @override
+  String get interestsSent => 'Sent';
+  @override
+  String get noReceived =>
+      'Nobody yet. When someone is interested in you, you will see it here.';
+  @override
+  String get noSent =>
+      'You have not shown interest yet. Today’s profiles are waiting in Meet.';
+  @override
+  String get acceptInterest => 'Accept';
+  @override
+  String get declineInterest => 'Decline';
+  @override
+  String get withdrawInterest => 'Withdraw';
+  @override
+  String get waitingAnswer => 'Waiting for an answer';
+  @override
+  String get noFollowUp => 'No follow-up';
+  @override
+  String ago(Duration elapsed) => switch (elapsed) {
+    Duration(inMinutes: < 1) => 'Just now',
+    Duration(inHours: < 1) => '${elapsed.inMinutes} min ago',
+    Duration(inDays: < 1) => '${elapsed.inHours} h ago',
+    _ => '${elapsed.inDays} d ago',
+  };
+  @override
+  String get myInterests => 'My interests';
+  @override
+  String myInterestsNote(int waiting) => switch (waiting) {
+    0 => 'Received and sent',
+    1 => 'One interest awaits your answer',
+    _ => '$waiting interests await your answer',
+  };
+  @override
+  String interestsLabel(int waiting) => 'Interests, $waiting waiting';
+  @override
+  String get signOut => 'Sign out';
+  @override
+  String get signOutNote =>
+      'Your profile and conversations stay saved. '
+      'Sign in again with your number.';
+  @override
   String get myPhotoBody =>
       'A recent photo, facing the camera, alone. Other members never see the '
       'details hidden in the file, such as the place.';
@@ -158,18 +205,6 @@ class StringsEn extends Strings {
   String get idErased => 'Your document is erased after the check.';
   @override
   String get takePhoto => 'Take the photo';
-  @override
-  String get relativeImage => 'Portrait of an uncle';
-  @override
-  String get waliTitle => 'Someone by your side?';
-  @override
-  String get waliBody =>
-      'Father, uncle, brother, imam. He follows your chats only if you want him to, and you can stop at any time.';
-  @override
-  String get inviteWhatsApp => 'Invite him on WhatsApp';
-  @override
-  String get inviteSms => 'Invite him by text';
-
   // Rencontrer
   @override
   String get tabMeet => 'Meet';
@@ -250,12 +285,6 @@ class StringsEn extends Strings {
   @override
   String get youCanTalk => 'You can talk now';
   @override
-  String get waliName => 'Uncle Moussa';
-  @override
-  String get waliAccepted => 'Uncle Moussa accepted';
-  @override
-  String get waliIsNow => 'He is now your wali';
-  @override
   String get threeNewProfiles => 'Three new profiles';
   @override
   String get idErasedNews => 'Your document was erased';
@@ -263,8 +292,6 @@ class StringsEn extends Strings {
   String hour(int hour) => hour > 12 ? '${hour - 12} pm' : '$hour am';
   @override
   String get yesterday => 'Yesterday';
-  @override
-  String get tuesday => 'Tuesday';
   @override
   String get twoReminders => 'Two reminders a day, never at night.';
   @override
@@ -280,19 +307,11 @@ class StringsEn extends Strings {
   @override
   String youSaid(String text) => 'You: $text';
   @override
-  String get waliYours => 'Uncle Moussa, your wali';
-  @override
-  String waliOpinion(String name, Gender gender) => '$name seems serious.';
-  @override
   String get twoPeople =>
       'You are talking to two people. That is the maximum, so you can really get to know them.';
   @override
   String get noConversation =>
       'No conversation yet. The next one starts with a yes on both sides.';
-  @override
-  String get waliReads => 'Uncle Moussa reads too';
-  @override
-  String get waliDoesNotRead => 'Only the two of you read this';
   @override
   String get reportOrStop => 'Report or stop';
   @override
@@ -406,10 +425,6 @@ class StringsEn extends Strings {
   @override
   String get stageEngagedNote => 'A date, with your families';
   @override
-  String get stageFamilies => 'Families';
-  @override
-  String get stageFamiliesNote => 'Your parents meet';
-  @override
   String get stageExchange => 'Talking';
   @override
   String stageExchangeNote(int days) =>
@@ -427,8 +442,6 @@ class StringsEn extends Strings {
   @override
   String get upNext => 'Next';
   @override
-  String get arrangeFamilies => 'Arrange for the families to meet';
-  @override
   String get setDate => 'Announce the engagement';
   @override
   String get stopKindly => 'Stop, with respect';
@@ -438,8 +451,6 @@ class StringsEn extends Strings {
   String checkpointBody(String name) =>
       '$name gets the same question. Each of you answers freely.';
   @override
-  String get familiesMeet => 'Our families meet';
-  @override
   String get fifteenMore => '15 more days';
   @override
   String get onlyOnce => 'Only once';
@@ -447,34 +458,6 @@ class StringsEn extends Strings {
   String get weStop => 'We stop here';
   @override
   String get weTellThem => 'We help you say it';
-  @override
-  String get meetingTitle => 'When do your families meet?';
-  @override
-  String get meetingBody =>
-      'In person, at your home or a place you choose together. Both families are free at these times.';
-  @override
-  List<String> get slots => const [
-    'Saturday at 5 pm',
-    'Sunday at 11 am',
-    'Wednesday at 8 pm',
-  ];
-  @override
-  String get attendees => 'Who will be there';
-  @override
-  String get you => 'You';
-  @override
-  String get addPerson => 'Add someone';
-  @override
-  String get otherTime => 'Suggest another time';
-  @override
-  String meetingSetTitle(String slot) => '$slot, get the tea ready';
-  @override
-  String get meetingSetBody =>
-      'Your parents get the day, time and place by message. They have nothing to install.';
-  @override
-  String get shareMeeting => 'Share the appointment';
-  @override
-  String get afterMeeting => 'After the meeting';
   @override
   String congratulations(String a, String b) => 'Congratulations $a and $b';
   @override
@@ -508,10 +491,6 @@ class StringsEn extends Strings {
   @override
   String voiceOf(int seconds) => '$seconds-second voice message';
   @override
-  String get myWali => 'My wali';
-  @override
-  String get noWali => 'Nobody for now';
-  @override
   String get mySafety => 'My safety';
   @override
   String get safetyNote => 'Photo, alerts, presence';
@@ -540,45 +519,10 @@ class StringsEn extends Strings {
   @override
   String get deleteAccount => 'Delete my account and my data';
   @override
-  String get waliWithYou => 'Uncle Moussa is with you';
-  @override
-  String get waliReadsRule => 'He reads your chats, and the other person knows';
-  @override
-  String get waliAdviceRule => 'He can give you his opinion in private';
-  @override
-  String get waliReportsRule => 'He never sees your reports';
-  @override
-  String get waliWriteRule => 'He cannot write for you';
-  @override
-  String get waliCanRead => 'He can read my chats';
-  @override
-  String get waliCanReadNote => 'You can change your mind at any time';
-  @override
-  String get seeWaliScreen => 'See his screen';
-  @override
-  String get removeWali => 'No longer have a wali';
-  @override
-  String trustsYou(String name) => '$name trusts you';
-  @override
-  String talkingSince(String name, Gender me) =>
-      '${me == Gender.woman ? 'She' : 'He'} has been talking to $name for 12 days.';
-  @override
-  String yourOpinion(String name) => 'Your opinion, for $name only';
-  @override
-  String inspiresTrust(Gender gender) =>
-      'I trust ${gender == Gender.man ? 'him' : 'her'}';
-  @override
-  String askMore(Gender gender) =>
-      'Ask ${gender == Gender.man ? 'him' : 'her'} one more question';
-  @override
-  String get letsTalk => 'Let’s talk about it together';
-  @override
-  String leaveVoice(String name) => 'Leave $name a voice message';
-  @override
   String get reportTitle => 'Is something wrong?';
   @override
   String reportPrivate(Gender gender) =>
-      'Nobody is told. Not ${gender == Gender.man ? 'him' : 'her'}, not your wali.';
+      'Nobody is told, not even ${gender == Gender.man ? 'him' : 'her'}.';
   @override
   String reportMoney(Gender gender) =>
       '${gender == Gender.man ? 'He' : 'She'} is asking for money';

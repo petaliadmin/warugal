@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../domain/conversation.dart';
 import '../domain/failure.dart';
+import '../domain/interest.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
 import '../domain/member.dart';
@@ -60,6 +61,32 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<void> undo(String profileId) async {}
+
+  /// Deux intérêts reçus et un envoyé, parmi les profils fictifs.
+  @override
+  Future<InterestLists> interests({required Gender seeking}) async {
+    final now = DateTime.now();
+    final people = fakeProfiles(seeking);
+    InterestItem item(Profile p, int hours, [InterestStatus? status]) =>
+        InterestItem(
+          profile: p,
+          status: status ?? InterestStatus.pending,
+          sentAt: now.subtract(Duration(hours: hours)),
+        );
+    return (
+      received: [item(people[1], 3)],
+      sent: [item(people[2], 26), item(people[0], 50, InterestStatus.closed)],
+    );
+  }
+
+  @override
+  Future<bool> acceptInterest(String memberId) async => true;
+
+  @override
+  Future<void> declineInterest(String memberId) async {}
+
+  @override
+  Future<void> withdrawInterest(String memberId) async {}
 }
 
 /// Le partenaire fictif répond à tout et accepte toujours.

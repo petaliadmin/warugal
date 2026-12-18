@@ -76,14 +76,19 @@ class _NotificationsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final count = app.connected ? app.conversations.unreadCount : 2;
+    // Avec l'API, la cloche mène aux intérêts reçus et envoyés.
+    final count = app.connected ? app.interests.waiting : 2;
     return Stack(
       children: [
         IconAction(
           WarugalIcons.notifications,
-          label: context.s.notificationsLabel(count),
+          label: app.connected
+              ? context.s.interestsLabel(count)
+              : context.s.notificationsLabel(count),
           background: AppColors.white,
-          onTap: () => context.push(Routes.notifications),
+          onTap: () => context.push(
+            app.connected ? Routes.interests : Routes.notifications,
+          ),
         ),
         if (count > 0)
           Positioned(

@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/motion/entrance.dart';
 import '../../core/painting/app_icon.dart';
-import '../../core/painting/figures.dart';
 import '../../core/painting/logo.dart';
 import '../../core/painting/portrait_styles.dart';
 import '../../core/painting/weaving.dart';
@@ -95,15 +94,6 @@ class NotificationsScreen extends StatelessWidget {
             highlighted: true,
             onTap: () =>
                 context.push(Routes.bothSaidYes, arguments: partner.id),
-          ),
-        if (context.app.session.hasWali)
-          NewsTile(
-            leading: const Avatar(Portraits.moussa),
-            title: s.waliAccepted,
-            detail: s.waliIsNow,
-            time: s.hour(11),
-            order: 1,
-            onTap: () => context.push(Routes.myWali),
           ),
         NewsTile(
           leading: icon(WarugalIcons.proposals),

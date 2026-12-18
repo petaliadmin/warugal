@@ -7,7 +7,6 @@ class StringsFr extends Strings {
       name.isNotEmpty && 'AEIOUYÉÈÊÀÂÎÔÛ'.contains(name[0].toUpperCase());
 
   String _of(String name) => _startsWithVowel(name) ? 'd’$name' : 'de $name';
-  String _to(String name) => 'à $name';
 
   // Commun
   @override
@@ -145,6 +144,55 @@ class StringsFr extends Strings {
   @override
   String get myPhoto => 'Ma photo';
   @override
+  String get privateExchange => 'Échange privé, entre vous deux';
+  @override
+  String get interestsTitle => 'Intérêts';
+  @override
+  String get interestsReceived => 'Reçus';
+  @override
+  String get interestsSent => 'Envoyés';
+  @override
+  String get noReceived =>
+      'Personne pour l’instant. Quand quelqu’un s’intéresse à vous, '
+      'vous le verrez ici.';
+  @override
+  String get noSent =>
+      'Vous n’avez pas encore dit votre intérêt. Les profils du jour '
+      'vous attendent dans Rencontrer.';
+  @override
+  String get acceptInterest => 'Accepter';
+  @override
+  String get declineInterest => 'Décliner';
+  @override
+  String get withdrawInterest => 'Retirer';
+  @override
+  String get waitingAnswer => 'En attente de réponse';
+  @override
+  String get noFollowUp => 'Sans suite';
+  @override
+  String ago(Duration elapsed) => switch (elapsed) {
+    Duration(inMinutes: < 1) => 'À l’instant',
+    Duration(inHours: < 1) => 'Il y a ${elapsed.inMinutes} min',
+    Duration(inDays: < 1) => 'Il y a ${elapsed.inHours} h',
+    _ => 'Il y a ${elapsed.inDays} j',
+  };
+  @override
+  String get myInterests => 'Mes intérêts';
+  @override
+  String myInterestsNote(int waiting) => switch (waiting) {
+    0 => 'Reçus et envoyés',
+    1 => 'Un intérêt attend votre réponse',
+    _ => '$waiting intérêts attendent votre réponse',
+  };
+  @override
+  String interestsLabel(int waiting) => 'Intérêts, $waiting en attente';
+  @override
+  String get signOut => 'Se déconnecter';
+  @override
+  String get signOutNote =>
+      'Votre profil et vos échanges restent enregistrés. '
+      'Vous les retrouverez avec votre numéro.';
+  @override
   String get myPhotoBody =>
       'Une photo récente, de face, seule. Les autres membres ne voient jamais '
       'les informations cachées dans le fichier, comme le lieu.';
@@ -168,18 +216,6 @@ class StringsFr extends Strings {
   String get idErased => 'Votre pièce est effacée après le contrôle.';
   @override
   String get takePhoto => 'Prendre la photo';
-  @override
-  String get relativeImage => 'Portrait d’un oncle';
-  @override
-  String get waliTitle => 'Un proche à vos côtés\u00a0?';
-  @override
-  String get waliBody =>
-      'Père, oncle, frère, imam. Il suit vos échanges seulement si vous le voulez, et vous pouvez arrêter à tout moment.';
-  @override
-  String get inviteWhatsApp => 'L’inviter par WhatsApp';
-  @override
-  String get inviteSms => 'L’inviter par SMS';
-
   // Rencontrer
   @override
   String get tabMeet => 'Rencontrer';
@@ -259,12 +295,6 @@ class StringsFr extends Strings {
   @override
   String get youCanTalk => 'Vous pouvez vous parler';
   @override
-  String get waliName => 'Oncle Moussa';
-  @override
-  String get waliAccepted => 'Oncle Moussa a accepté';
-  @override
-  String get waliIsNow => 'Il est maintenant votre wali';
-  @override
   String get threeNewProfiles => 'Trois nouveaux profils';
   @override
   String get idErasedNews => 'Votre pièce a été effacée';
@@ -272,8 +302,6 @@ class StringsFr extends Strings {
   String hour(int hour) => '$hour h';
   @override
   String get yesterday => 'Hier';
-  @override
-  String get tuesday => 'Mardi';
   @override
   String get twoReminders => 'Deux rappels par jour, jamais la nuit.';
   @override
@@ -289,24 +317,11 @@ class StringsFr extends Strings {
   @override
   String youSaid(String text) => 'Vous\u00a0: $text';
   @override
-  String get waliYours => 'Oncle Moussa, votre wali';
-  @override
-  String waliOpinion(String name, Gender gender) =>
-      '${gender == Gender.man
-          ? _startsWithVowel(name)
-                ? 'Il a l’air sérieux, cet'
-                : 'Il a l’air sérieux, ce'
-          : 'Elle a l’air sérieuse, cette'} $name.';
-  @override
   String get twoPeople =>
       'Vous parlez à deux personnes. C’est le maximum, pour bien se connaître.';
   @override
   String get noConversation =>
       'Aucun échange en cours. Le prochain commencera par un oui des deux côtés.';
-  @override
-  String get waliReads => 'Oncle Moussa lit aussi';
-  @override
-  String get waliDoesNotRead => 'Vous êtes seuls à lire';
   @override
   String get reportOrStop => 'Signaler ou arrêter';
   @override
@@ -417,10 +432,6 @@ class StringsFr extends Strings {
   @override
   String get stageEngagedNote => 'Une date, avec vos familles';
   @override
-  String get stageFamilies => 'Familles';
-  @override
-  String get stageFamiliesNote => 'Vos parents se rencontrent';
-  @override
   String get stageExchange => 'Échange';
   @override
   String stageExchangeNote(int days) => 'Encore $days jours pour se connaître';
@@ -437,8 +448,6 @@ class StringsFr extends Strings {
   @override
   String get upNext => 'Ensuite';
   @override
-  String get arrangeFamilies => 'Faire se rencontrer les familles';
-  @override
   String get setDate => 'Annoncer les fiançailles';
   @override
   String get stopKindly => 'Arrêter avec respect';
@@ -448,8 +457,6 @@ class StringsFr extends Strings {
   String checkpointBody(String name) =>
       '$name reçoit la même question. Chacun répond librement.';
   @override
-  String get familiesMeet => 'Nos familles se rencontrent';
-  @override
   String get fifteenMore => 'Encore 15 jours';
   @override
   String get onlyOnce => 'Une seule fois';
@@ -457,34 +464,6 @@ class StringsFr extends Strings {
   String get weStop => 'On s’arrête là';
   @override
   String get weTellThem => 'Nous l’annonçons avec vous';
-  @override
-  String get meetingTitle => 'Quand se rencontrent vos familles\u00a0?';
-  @override
-  String get meetingBody =>
-      'En personne, chez vous ou dans un lieu choisi ensemble. Les deux familles sont libres à ces moments.';
-  @override
-  List<String> get slots => const [
-    'Samedi à 17 h',
-    'Dimanche à 11 h',
-    'Mercredi à 20 h',
-  ];
-  @override
-  String get attendees => 'Seront présents';
-  @override
-  String get you => 'Vous';
-  @override
-  String get addPerson => 'Ajouter une personne';
-  @override
-  String get otherTime => 'Proposer un autre moment';
-  @override
-  String meetingSetTitle(String slot) => '$slot, préparez le thé';
-  @override
-  String get meetingSetBody =>
-      'Vos parents reçoivent le jour, l’heure et le lieu par message. Ils n’ont rien à installer.';
-  @override
-  String get shareMeeting => 'Partager le rendez-vous';
-  @override
-  String get afterMeeting => 'Après la rencontre';
   @override
   String congratulations(String a, String b) => 'Félicitations $a et $b';
   @override
@@ -518,10 +497,6 @@ class StringsFr extends Strings {
   @override
   String voiceOf(int seconds) => 'Vocal de $seconds secondes';
   @override
-  String get myWali => 'Mon wali';
-  @override
-  String get noWali => 'Personne pour l’instant';
-  @override
   String get mySafety => 'Ma sécurité';
   @override
   String get safetyNote => 'Photo, rappels, présence';
@@ -550,45 +525,10 @@ class StringsFr extends Strings {
   @override
   String get deleteAccount => 'Supprimer mon compte et mes données';
   @override
-  String get waliWithYou => 'Oncle Moussa vous accompagne';
-  @override
-  String get waliReadsRule =>
-      'Il lit vos échanges, et l’autre personne le sait';
-  @override
-  String get waliAdviceRule => 'Il peut vous donner son avis en privé';
-  @override
-  String get waliReportsRule => 'Il ne voit jamais vos signalements';
-  @override
-  String get waliWriteRule => 'Il ne peut pas écrire à votre place';
-  @override
-  String get waliCanRead => 'Il peut lire mes échanges';
-  @override
-  String get waliCanReadNote => 'Vous pouvez changer d’avis à tout moment';
-  @override
-  String get seeWaliScreen => 'Voir son écran';
-  @override
-  String get removeWali => 'Ne plus avoir de wali';
-  @override
-  String trustsYou(String name) => '$name vous fait\u00a0confiance';
-  @override
-  String talkingSince(String name, Gender me) =>
-      '${me == Gender.woman ? 'Elle' : 'Il'} parle avec $name depuis 12 jours.';
-  @override
-  String yourOpinion(String name) => 'Votre avis, pour $name seulement';
-  @override
-  String inspiresTrust(Gender gender) =>
-      '${gender == Gender.man ? 'Il' : 'Elle'} m’inspire confiance';
-  @override
-  String askMore(Gender gender) => 'Pose-lui encore une question';
-  @override
-  String get letsTalk => 'Parlons-en tous les deux';
-  @override
-  String leaveVoice(String name) => 'Laisser un vocal ${_to(name)}';
-  @override
   String get reportTitle => 'Quelque chose ne va pas\u00a0?';
   @override
   String reportPrivate(Gender gender) =>
-      'Personne n’est averti. Ni ${gender == Gender.man ? 'lui' : 'elle'}, ni votre wali.';
+      'Personne n’est averti, pas même ${gender == Gender.man ? 'lui' : 'elle'}.';
   @override
   String reportMoney(Gender gender) =>
       '${gender == Gender.man ? 'Il' : 'Elle'} demande de l’argent';

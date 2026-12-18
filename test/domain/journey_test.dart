@@ -24,7 +24,7 @@ void main() {
   test('chacun peut arrêter seul, même sans identité vérifiée', () {
     expect(
       advanceJourney(
-        from: JourneyStage.families,
+        from: JourneyStage.exchange,
         to: JourneyStage.closed,
         members: (awa, const JourneyMember(id: 'x', identityVerified: false)),
         consents: const {},
@@ -37,7 +37,7 @@ void main() {
     expect(
       () => advanceJourney(
         from: JourneyStage.interest,
-        to: JourneyStage.families,
+        to: JourneyStage.engaged,
         members: (awa, ibrahima),
         consents: both,
       ),
@@ -58,7 +58,7 @@ void main() {
     expect(
       () => advanceJourney(
         from: JourneyStage.exchange,
-        to: JourneyStage.families,
+        to: JourneyStage.engaged,
         members: (awa, ibrahima),
         consents: const {'awa'},
       ),

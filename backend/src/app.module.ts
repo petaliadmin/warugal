@@ -14,6 +14,7 @@ import { ExchangesService } from './exchanges/exchanges.service.js';
 import { HealthController } from './health.controller.js';
 import { MembersController } from './members/members.controller.js';
 import { MembersService } from './members/members.service.js';
+import { InterestsController } from './proposals/interests.controller.js';
 import { ProposalsController } from './proposals/proposals.controller.js';
 import { ProposalsService } from './proposals/proposals.service.js';
 import { MediaController } from './media/media.controller.js';
@@ -35,7 +36,7 @@ export class AppModule {
       controllers: [
         HealthController, AuthController, MembersController,
         ProposalsController, ExchangesController, ReportsController,
-        MediaController, DevicesController,
+        MediaController, DevicesController, InterestsController,
       ],
       providers: [
         { provide: CONFIG, useValue: config },

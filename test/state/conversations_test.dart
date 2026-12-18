@@ -98,10 +98,10 @@ void main() {
 
   test('le parcours suit les étapes dans l’ordre', () async {
     expect(
-      () => conversations.advance('ibrahima', JourneyStage.engaged),
+      () => conversations.advance('ibrahima', JourneyStage.interest),
       throwsA(isA<JourneyException>()),
+      reason: 'pas de retour en arrière',
     );
-    await conversations.advance('ibrahima', JourneyStage.families);
     await conversations.advance('ibrahima', JourneyStage.engaged);
     expect(conversations.byId('ibrahima')!.stage, JourneyStage.engaged);
   });

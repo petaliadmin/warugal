@@ -47,9 +47,11 @@ export function readConfig(env: Env = process.env): Config {
   if (authMode !== 'supabase' && authMode !== 'local') {
     throw new Error('AUTH_MODE doit valoir supabase ou local');
   }
+  // Les profils de démonstration (is_demo) acceptent tout : utile en phase de
+  // test, même en production. À couper avant l'ouverture au public.
   const demoPartners = flag('DEMO_PARTNERS', false);
-  if (production && (authMode === 'local' || demoPartners)) {
-    throw new Error('AUTH_MODE=local et DEMO_PARTNERS sont interdits en production');
+  if (production && authMode === 'local') {
+    throw new Error('AUTH_MODE=local est interdit en production');
   }
   const remote = authMode === 'supabase';
   return {

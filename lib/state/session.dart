@@ -6,7 +6,7 @@ import '../domain/profile.dart';
 
 export '../domain/member.dart' show PrivacySetting;
 
-/// Le membre connecté : réponses d'inscription, langue, wali et réglages.
+/// Le membre connecté : réponses d'inscription, langue et réglages.
 class Session extends ChangeNotifier {
   Session({this._language = AppLanguage.fr});
 
@@ -21,8 +21,6 @@ class Session extends ChangeNotifier {
   MarriageDelay _delay = MarriageDelay.withinYear;
   int _voiceSeconds = 28;
   bool _identityVerified = true;
-  bool _hasWali = true;
-  bool _waliCanRead = true;
   String? _photoId;
   Uint8List? _newPhoto;
   final Set<PrivacySetting> _privacy = {
@@ -37,8 +35,6 @@ class Session extends ChangeNotifier {
   MarriageDelay get delay => _delay;
   int get voiceSeconds => _voiceSeconds;
   bool get identityVerified => _identityVerified;
-  bool get hasWali => _hasWali;
-  bool get waliCanRead => _hasWali && _waliCanRead;
 
   /// Photo conservée par le serveur.
   String? get photoId => _photoId;
@@ -76,7 +72,7 @@ class Session extends ChangeNotifier {
   /// Le prénom n'a pas d'exemple par défaut quand il sera vraiment enregistré.
   bool get hasFirstName => _firstName.trim().isNotEmpty;
 
-  /// Reprend le profil conservé par le serveur. Le wali et l'identité n'y
+  /// Reprend le profil conservé par le serveur. L'identité n'y
   /// sont pas encore gérés : rien ne doit laisser croire le contraire.
   void restore(Member member) => _set(() {
     _firstName = member.firstName;
@@ -87,7 +83,6 @@ class Session extends ChangeNotifier {
     _language = member.language;
     _identityVerified = member.identityVerified;
     _photoId = member.photoId;
-    _hasWali = false;
     _privacy
       ..clear()
       ..addAll(member.privacy);
@@ -108,8 +103,6 @@ class Session extends ChangeNotifier {
   void setStatus(MaritalStatus value) => _set(() => _status = value);
   void setDelay(MarriageDelay value) => _set(() => _delay = value);
   void setVoiceSeconds(int value) => _set(() => _voiceSeconds = value);
-  void setHasWali(bool value) => _set(() => _hasWali = value);
-  void toggleWaliReading() => _set(() => _waliCanRead = !_waliCanRead);
   void setPhotoBlurred(bool value) => _set(() {
     value
         ? _privacy.add(PrivacySetting.blurPhoto)

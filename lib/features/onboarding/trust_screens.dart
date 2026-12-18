@@ -1,17 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/painting/app_icon.dart';
-import '../../core/painting/figures.dart';
 import '../../core/painting/scenes.dart';
 import '../../core/router/navigation.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_label.dart';
 import '../../core/widgets/buttons.dart';
-import '../../core/widgets/choice_tile.dart';
 import '../../core/widgets/headline.dart';
 import '../../core/widgets/pages.dart';
-import '../../core/widgets/portrait.dart';
 import '../../state/app_scope.dart';
 
 /// Vérification d'identité. Simulée : aucune photo n'est prise ni envoyée.
@@ -70,54 +67,8 @@ class IdentityScreen extends StatelessWidget {
         PrimaryButton(
           s.takePhoto,
           icon: WarugalIcons.verifiedId,
-          onTap: () => context.push(Routes.inviteWali),
+          onTap: () => context.goHome(Routes.meet),
         ),
-      ],
-    );
-  }
-}
-
-/// Inviter un proche à suivre les échanges, si le membre le souhaite.
-class InviteWaliScreen extends StatelessWidget {
-  const InviteWaliScreen({super.key});
-
-  void _finish(BuildContext context, {required bool withWali}) {
-    context.app.session.setHasWali(withWali);
-    context.goHome(Routes.meet);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    return _ImageTopPage(
-      image: Portrait(
-        Portraits.moussa,
-        label: s.relativeImage,
-        height: 300 * heroScale(context),
-        focusY: 0.38,
-      ),
-      gap: 26,
-      bottom: 20,
-      children: [
-        Headline(s.waliTitle),
-        const SizedBox(height: 10),
-        AppLabel.muted(s.waliBody),
-        const Spacer(),
-        const SizedBox(height: 16),
-        ChoiceTile(
-          s.inviteWhatsApp,
-          icon: WarugalIcons.exchange,
-          onTap: () => _finish(context, withWali: true),
-        ),
-        const SizedBox(height: 10),
-        ChoiceTile(
-          s.inviteSms,
-          icon: WarugalIcons.phone,
-          order: 1,
-          onTap: () => _finish(context, withWali: true),
-        ),
-        const SizedBox(height: 10),
-        TextAction(s.later, onTap: () => _finish(context, withWali: false)),
       ],
     );
   }

@@ -43,7 +43,7 @@ class ReadBody {
 }
 
 class AgreeBody {
-  @ApiProperty({ enum: ['families', 'engaged'] }) @IsIn(['families', 'engaged'])
+  @ApiProperty({ enum: ['engaged'] }) @IsIn(['engaged'])
   stage!: Stage;
 }
 

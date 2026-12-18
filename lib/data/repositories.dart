@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../domain/conversation.dart';
+import '../domain/interest.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
 import '../domain/member.dart';
@@ -44,6 +45,15 @@ abstract interface class ProfileRepository {
   /// Vrai si l'intérêt est réciproque : l'échange est ouvert.
   Future<bool> sendInterest(String profileId);
   Future<void> undo(String profileId);
+
+  Future<InterestLists> interests({required Gender seeking});
+
+  /// Répond oui à un intérêt reçu. Vrai si l'échange s'est ouvert.
+  Future<bool> acceptInterest(String memberId);
+  Future<void> declineInterest(String memberId);
+
+  /// Retire un intérêt envoyé.
+  Future<void> withdrawInterest(String memberId);
 }
 
 enum ReportReason { money, words, fake, pressure }

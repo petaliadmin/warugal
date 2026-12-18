@@ -15,7 +15,7 @@ import '../../core/widgets/pages.dart';
 import '../../data/repositories.dart';
 import '../../state/app_scope.dart';
 
-/// Signalement discret : ni la personne signalée ni le wali ne sont avertis.
+/// Signalement discret : la personne signalée n'est pas avertie.
 class ReportScreen extends StatelessWidget {
   const ReportScreen({super.key});
 

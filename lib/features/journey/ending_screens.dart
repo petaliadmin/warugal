@@ -24,7 +24,7 @@ class EngagedScreen extends StatelessWidget {
   void _engage(BuildContext context, String? id) {
     final conversations = context.app.conversations;
     final conversation = conversations.byId(id ?? '');
-    if (conversation?.stage == JourneyStage.families) {
+    if (conversation?.stage == JourneyStage.exchange) {
       conversations.advance(conversation!.id, JourneyStage.engaged);
     }
   }

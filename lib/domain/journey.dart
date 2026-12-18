@@ -1,5 +1,5 @@
 /// Étapes du parcours vers le mariage.
-enum JourneyStage { interest, exchange, families, engaged, closed }
+enum JourneyStage { interest, exchange, engaged, closed }
 
 /// Raison pour laquelle une étape ne peut pas être franchie.
 enum JourneyError {
@@ -36,8 +36,7 @@ const maxActiveExchanges = 2;
 
 const Map<JourneyStage, Set<JourneyStage>> _next = {
   JourneyStage.interest: {JourneyStage.exchange, JourneyStage.closed},
-  JourneyStage.exchange: {JourneyStage.families, JourneyStage.closed},
-  JourneyStage.families: {JourneyStage.engaged, JourneyStage.closed},
+  JourneyStage.exchange: {JourneyStage.engaged, JourneyStage.closed},
   JourneyStage.engaged: {JourneyStage.closed},
   JourneyStage.closed: {},
 };

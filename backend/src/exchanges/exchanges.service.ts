@@ -100,7 +100,8 @@ export class ExchangesService {
     return {
       id: row.id,
       partner: toProfile(row.partner, row.their_photo === 'shown'),
-      stage: row.stage,
+      // Un ancien échange à la rencontre des familles est encore un échange.
+      stage: row.stage === 'families' ? 'exchange' : row.stage,
       daysLeft: Math.max(0, Math.ceil((row.ends_at.getTime() - Date.now()) / dayMs)),
       extended: row.extended,
       closed: row.closed_at !== null,

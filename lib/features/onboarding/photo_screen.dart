@@ -24,8 +24,8 @@ class PhotoScreen extends StatefulWidget {
 class _PhotoScreenState extends State<PhotoScreen> {
   bool _busy = false;
 
-  /// Avec l'API, l'inscription se termine ici : le contrôle d'identité et le
-  /// wali n'existent pas encore côté serveur.
+  /// Avec l'API, l'inscription se termine ici : le contrôle d'identité
+  /// n'existe pas encore côté serveur.
   Future<void> _next() async {
     final app = context.app;
     if (!app.connected) return context.push(Routes.identity);
