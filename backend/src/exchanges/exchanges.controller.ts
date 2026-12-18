@@ -1,10 +1,17 @@
 import {
   Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query,
+  UploadedFile, UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, MaxLength, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import type {} from 'multer';
+import { ApiError } from '../common/errors.js';
+import { maxVoiceBytes } from '../media/media.service.js';
+import {
+  IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min,
+} from 'class-validator';
 import { UserId } from '../auth/auth.guard.js';
 import { ExchangesService } from './exchanges.service.js';
 import type { Stage } from './rules.js';
@@ -19,6 +26,15 @@ class MessageBody {
 
   @Trim() @IsString() @Length(1, 1000)
   text!: string;
+}
+
+/** Champs envoyés avec le son, en multipart. */
+class VoiceBody {
+  @IsUUID()
+  clientId!: string;
+
+  @Type(() => Number) @IsInt() @Min(1) @Max(120)
+  seconds!: number;
 }
 
 class ReadBody {
@@ -68,6 +84,22 @@ export class ExchangesController {
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
   send(@UserId() me: string, @Param('id', ParseUUIDPipe) id: string, @Body() body: MessageBody) {
     return this.exchanges.send(me, id, body.clientId, body.text);
+  }
+
+  @Post(':id/voice')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('audio', { limits: { fileSize: maxVoiceBytes, files: 1, fields: 4 } }),
+  )
+  sendVoice(
+    @UserId() me: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: VoiceBody,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file?.buffer.length) throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_media');
+    return this.exchanges.sendVoice(me, id, body.clientId, file.buffer, body.seconds);
   }
 
   @Put(':id/read')

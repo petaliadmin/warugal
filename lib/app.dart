@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/router/app_router.dart';
@@ -24,17 +26,35 @@ class WarugalApp extends StatefulWidget {
 class _WarugalAppState extends State<WarugalApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late bool _signedIn = widget.state.account.signedIn;
+  StreamSubscription<String?>? _opened;
 
   @override
   void initState() {
     super.initState();
     widget.state.account.addListener(_followAccount);
+    _opened = widget.state.openedFromPush.listen(_openFromPush);
   }
 
   @override
   void dispose() {
     widget.state.account.removeListener(_followAccount);
+    unawaited(_opened?.cancel());
     super.dispose();
+  }
+
+  /// Une notification touchée ouvre l'échange concerné, ou les messages.
+  void _openFromPush(String? exchangeId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = _navigator.currentState;
+      if (navigator == null || !widget.state.account.signedIn) return;
+      final known =
+          exchangeId != null &&
+          widget.state.conversations.byId(exchangeId) != null;
+      navigator.pushNamedAndRemoveUntil(Routes.messages, (_) => false);
+      if (known) {
+        navigator.pushNamed(Routes.conversation, arguments: exchangeId);
+      }
+    });
   }
 
   /// Une connexion expirée ramène à l'accueil, quel que soit l'écran.

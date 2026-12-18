@@ -1,10 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:warugal/data/device.dart';
 import 'package:warugal/data/fake_repositories.dart';
 import 'package:warugal/domain/conversation.dart';
 import 'package:warugal/domain/failure.dart';
 import 'package:warugal/domain/journey.dart';
 import 'package:warugal/domain/profile.dart';
 import 'package:warugal/state/conversations.dart';
+import 'package:warugal/state/media.dart';
 import 'package:warugal/state/session.dart';
 
 void main() {
@@ -62,6 +66,30 @@ void main() {
     expect(network.sent, [last.clientId]);
   });
 
+  test(
+    'un vocal coupé garde son son, part une fois, sans retéléchargement',
+    () async {
+      final network = _Network();
+      final conversations = Conversations(network);
+      await conversations.load(Gender.man);
+      final loader = MediaLoader(const FakeMediaRepository(), const NoFiles());
+      MediaLoader.current = loader;
+      final sound = Uint8List.fromList([0, 0, 0, 24, 1, 2, 3]);
+      network.up = false;
+      await conversations.sendVoice('ibrahima', 200, bytes: sound);
+      final waiting = conversations.byId('ibrahima')!.messages.last;
+      expect(waiting.pending, isTrue);
+      expect(waiting.voiceSeconds, 120, reason: 'deux minutes au plus');
+      expect(waiting.voiceBytes, same(sound));
+
+      network.up = true;
+      await conversations.refresh();
+      expect(network.voices, [sound]);
+      expect(await loader.read('vocal-1'), same(sound));
+      MediaLoader.current = null;
+    },
+  );
+
   test('clore un échange le retire de la liste', () async {
     await conversations.close('ibrahima');
     expect(conversations.byId('ibrahima'), isNull);
@@ -105,6 +133,7 @@ class _Network extends FakeConversationRepository {
 
   bool up = true;
   final List<String?> sent = [];
+  final List<Uint8List> voices = [];
 
   void _check() {
     if (!up) throw const FailureException(Failure.offline);
@@ -122,7 +151,18 @@ class _Network extends FakeConversationRepository {
   Future<Message> send(String conversationId, Message message) async {
     _check();
     sent.add(message.clientId);
-    return message;
+    final voice = message.voiceBytes;
+    if (voice == null) return message;
+    voices.add(voice);
+    // Comme l'API : le son est rangé sous un identifiant, sans être renvoyé.
+    return Message(
+      id: message.id,
+      clientId: message.clientId,
+      fromMe: true,
+      text: null,
+      voiceSeconds: message.voiceSeconds,
+      voiceId: 'vocal-${voices.length}',
+    );
   }
 
   @override

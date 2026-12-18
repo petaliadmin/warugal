@@ -81,6 +81,19 @@ abstract final class WarugalIcons {
     diamonds: [(9, 11.3, 2)],
   );
 
+  /// Appareil photo.
+  static const camera = WarugalIconData(
+    ['M3 8h4l2-3h6l2 3h4v12H3z'],
+    circles: [(12, 13.5, 3.8)],
+    diamonds: [(18, 10.5, 1.4)],
+  );
+
+  /// Galerie de photos.
+  static const gallery = WarugalIconData(
+    ['M3 4h18v16H3z', 'M3 17l5-5 4 4 3-3 6 6'],
+    diamonds: [(15.5, 8.5, 2)],
+  );
+
   /// Compatibilité.
   static const compatibility = WarugalIconData(
     ['M3 5l5 14h2l5-14', 'M21 5l-5 14h-2l-1.600-4.500M9 5l1.200 3.400'],

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../domain/conversation.dart';
 import '../../domain/failure.dart';
 import '../../domain/journey.dart';
@@ -121,10 +123,24 @@ class ApiConversationRepository implements ConversationRepository {
 
   @override
   Future<Message> send(String conversationId, Message message) async {
-    final json = await _api.post('exchanges/$conversationId/messages', {
-      'clientId': message.clientId,
-      'text': message.text!.fr,
-    });
+    final voice = message.voiceBytes;
+    final json = voice != null
+        ? await _api.upload(
+            'POST',
+            'exchanges/$conversationId/voice',
+            field: 'audio',
+            bytes: voice,
+            filename: 'vocal.m4a',
+            contentType: 'audio/mp4',
+            fields: {
+              'clientId': message.clientId!,
+              'seconds': '${message.voiceSeconds ?? 1}',
+            },
+          )
+        : await _api.post('exchanges/$conversationId/messages', {
+            'clientId': message.clientId,
+            'text': message.text!.fr,
+          });
     return messageFrom(json! as Json);
   }
 
@@ -168,4 +184,38 @@ class ApiConversationRepository implements ConversationRepository {
   @override
   Future<void> report(String memberId, ReportReason reason) =>
       _api.post('reports', {'memberId': memberId, 'reason': reason.name});
+}
+
+class ApiMediaRepository implements MediaRepository {
+  const ApiMediaRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<String> uploadPhoto(Uint8List jpeg) async {
+    final json = await _api.upload(
+      'PUT',
+      'me/photo',
+      field: 'photo',
+      bytes: jpeg,
+      filename: 'photo.jpg',
+      contentType: 'image/jpeg',
+    );
+    return (json! as Json)['photoId']! as String;
+  }
+
+  @override
+  Future<void> removePhoto() => _api.delete('me/photo');
+
+  @override
+  Future<Uint8List> read(String id, {bool preview = false}) =>
+      _api.download('media/$id${preview ? '?variant=preview' : ''}');
+
+  @override
+  Future<void> registerDevice(String token, String platform) =>
+      _api.put('me/devices', {'token': token, 'platform': platform});
+
+  @override
+  Future<void> forgetDevice(String token) =>
+      _api.delete('me/devices/${Uri.encodeComponent(token)}');
 }

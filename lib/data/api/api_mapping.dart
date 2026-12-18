@@ -54,7 +54,7 @@ JourneyStage stageFrom(Json json) => _stages[json['stage']]!;
 Localized? _written(Object? text) =>
     text is String && text.isNotEmpty ? Localized(fr: text, en: text) : null;
 
-/// Illustration en attendant l'envoi des vraies photos, stable pour un membre.
+/// Illustration tant que la personne n'a pas envoyé de photo, stable pour elle.
 PortraitId _portraitFor(String id, Gender gender) {
   const women = [PortraitId.awa, PortraitId.khady, PortraitId.mariama];
   const men = [PortraitId.ibrahima, PortraitId.cheikh, PortraitId.omar];
@@ -88,6 +88,7 @@ Profile profileFrom(Json json) {
     voiceSeconds: 0,
     identityVerified: json['identityVerified']! as bool,
     photoBlurred: json['photoBlurred']! as bool,
+    photoId: json['photoId'] as String?,
   );
 }
 
@@ -105,6 +106,7 @@ Member memberFrom(Json json) {
         if (settings[setting.name] == true) setting,
     },
     identityVerified: json['identityVerified']! as bool,
+    photoId: json['photoId'] as String?,
   );
 }
 
@@ -118,12 +120,17 @@ Json memberToJson(Member member) => {
   'blurPhoto': member.privacy.contains(PrivacySetting.blurPhoto),
 };
 
-Message messageFrom(Json json) => Message(
-  id: (json['id']! as num).toInt(),
-  clientId: json['clientId']! as String,
-  fromMe: json['fromMe']! as bool,
-  text: _written(json['text']),
-);
+Message messageFrom(Json json) {
+  final voice = json['voice'] as Json?;
+  return Message(
+    id: (json['id']! as num).toInt(),
+    clientId: json['clientId']! as String,
+    fromMe: json['fromMe']! as bool,
+    text: _written(json['text']),
+    voiceId: voice?['id'] as String?,
+    voiceSeconds: (voice?['seconds'] as num?)?.toInt(),
+  );
+}
 
 Conversation conversationFrom(Json json, {DateTime? now}) {
   final partner = json['partner']! as Json;

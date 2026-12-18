@@ -36,6 +36,7 @@ abstract final class Routes {
   static const farewell = '/clore';
 
   static const me = '/moi';
+  static const myPhoto = '/ma-photo';
   static const safety = '/securite';
   static const myWali = '/mon-wali';
   static const waliSpace = '/espace-wali';
@@ -48,6 +49,6 @@ abstract final class Routes {
     meet, profile, interestSent, doneForToday, notifications, bothSaidYes,
     messages, conversation, questions, unveil, offline,
     journey, checkpoint, meeting, meetingSet, engaged, farewell,
-    me, safety, myWali, waliSpace, report, reported,
+    me, myPhoto, safety, myWali, waliSpace, report, reported,
   ];
 }

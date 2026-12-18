@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -10,11 +11,14 @@ import '../../core/widgets/app_label.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/tappable.dart';
 import '../../core/widgets/waveform.dart';
+import '../../data/device.dart';
+import '../../domain/failure.dart';
 import '../../state/app_scope.dart';
 
 /// Barre de saisie : réponses rapides, texte, et surtout la voix.
 ///
-/// Le vocal est simulé : seule la durée est transmise.
+/// Sans [recorder] (données fictives), le vocal est simulé : seule la durée
+/// est transmise.
 class Composer extends StatefulWidget {
   const Composer({
     super.key,
@@ -22,14 +26,18 @@ class Composer extends StatefulWidget {
     required this.onVoice,
     required this.onIdeas,
     this.voice = true,
+    this.recorder,
   });
 
   final ValueChanged<String> onText;
-  final ValueChanged<int> onVoice;
+
+  /// Durée en secondes, et le son s'il a vraiment été enregistré.
+  final void Function(int seconds, Uint8List? bytes) onVoice;
   final VoidCallback onIdeas;
 
   /// Les messages vocaux sont disponibles.
   final bool voice;
+  final VoiceRecorder? recorder;
 
   static const maxVoiceSeconds = 120;
 
@@ -42,11 +50,16 @@ class _ComposerState extends State<Composer> {
   Timer? _timer;
   int _seconds = 0;
 
+  /// Le micro démarre : un second appui ne doit rien relancer.
+  bool _starting = false;
+
   bool get _recording => _timer != null;
 
   @override
   void dispose() {
     _timer?.cancel();
+    // Quitter l'écran pendant l'enregistrement l'abandonne.
+    if (_recording) unawaited(widget.recorder?.cancel());
     _controller.dispose();
     super.dispose();
   }
@@ -56,18 +69,51 @@ class _ComposerState extends State<Composer> {
     if (text == null) _controller.clear();
   }
 
-  void _startVoice() => setState(() {
-    _seconds = 0;
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_seconds >= Composer.maxVoiceSeconds) return _endVoice(send: true);
-      setState(() => _seconds++);
+  Future<void> _startVoice() async {
+    if (_starting || _recording) return;
+    final recorder = widget.recorder;
+    if (recorder != null) {
+      _starting = true;
+      final bool started;
+      try {
+        started = await recorder.start();
+      } finally {
+        _starting = false;
+      }
+      if (!mounted) return;
+      if (!started) {
+        context.app.check(Failure.microphoneDenied);
+        return;
+      }
+    }
+    setState(() {
+      _seconds = 0;
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_seconds >= Composer.maxVoiceSeconds) {
+          unawaited(_endVoice(send: true));
+          return;
+        }
+        setState(() => _seconds++);
+      });
     });
-  });
+  }
 
-  void _endVoice({required bool send}) {
+  Future<void> _endVoice({required bool send}) async {
+    if (!_recording) return;
     _timer?.cancel();
     setState(() => _timer = null);
-    if (send) widget.onVoice(_seconds);
+    final recorder = widget.recorder;
+    if (recorder == null) {
+      if (send) widget.onVoice(_seconds, null);
+      return;
+    }
+    if (!send) return recorder.cancel();
+    final voice = await recorder.stop();
+    if (voice == null) {
+      if (mounted) context.app.check(Failure.invalidMedia);
+      return;
+    }
+    widget.onVoice(voice.seconds, voice.bytes);
   }
 
   @override
@@ -194,7 +240,7 @@ class _ComposerState extends State<Composer> {
   }
 
   Widget _speakButton(BuildContext context) => Tappable(
-    onTap: _startVoice,
+    onTap: () => unawaited(_startVoice()),
     focusRadius: 32,
     child: Container(
       height: 64,
@@ -244,7 +290,7 @@ class _ComposerState extends State<Composer> {
             label: s.cancelVoice,
             size: 56,
             background: AppColors.thread,
-            onTap: () => _endVoice(send: false),
+            onTap: () => unawaited(_endVoice(send: false)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -272,7 +318,7 @@ class _ComposerState extends State<Composer> {
               circle: true,
               background: AppColors.kola,
               color: AppColors.white,
-              onTap: () => _endVoice(send: true),
+              onTap: () => unawaited(_endVoice(send: true)),
             ),
           ),
         ],

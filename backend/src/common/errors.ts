@@ -25,6 +25,9 @@ export type ErrorCode =
   | 'invalid_transition'
   | 'already_extended'
   | 'exchange_closed'
+  | 'invalid_media'
+  | 'photo_hidden'
+  | 'too_large'
   | 'internal';
 
 export class ApiError extends HttpException {
@@ -40,7 +43,7 @@ const byStatus: Partial<Record<number, ErrorCode>> = {
   400: 'invalid_request',
   401: 'unauthorized',
   404: 'not_found',
-  413: 'invalid_request',
+  413: 'too_large',
   429: 'too_many_requests',
 };
 

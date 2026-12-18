@@ -12,6 +12,7 @@ import '../../features/entry/welcome_screen.dart';
 import '../../features/home_shell.dart';
 import '../../features/journey/ending_screens.dart';
 import '../../features/journey/journey_screens.dart';
+import '../../features/me/my_photo_screen.dart';
 import '../../features/me/report_screens.dart';
 import '../../features/me/settings_screens.dart';
 import '../../features/meet/interest_screens.dart';
@@ -53,6 +54,7 @@ final Map<String, WidgetBuilder> _screens = {
   Routes.meetingSet: (_) => const MeetingSetScreen(),
   Routes.engaged: (_) => const EngagedScreen(),
   Routes.farewell: (_) => const FarewellScreen(),
+  Routes.myPhoto: (_) => const MyPhotoScreen(),
   Routes.safety: (_) => const SafetyScreen(),
   Routes.myWali: (_) => const MyWaliScreen(),
   Routes.waliSpace: (_) => const WaliSpaceScreen(),

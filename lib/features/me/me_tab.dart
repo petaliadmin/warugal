@@ -10,6 +10,7 @@ import '../../core/widgets/choice_tile.dart';
 import '../../core/widgets/headline.dart';
 import '../../core/widgets/pages.dart';
 import '../../core/widgets/portrait.dart';
+import '../../core/widgets/tappable.dart';
 import '../../state/app_scope.dart';
 
 class MeTab extends StatelessWidget {
@@ -50,7 +51,12 @@ class MeTab extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Avatar(session.portrait.style, label: s.yourPhoto, size: 104),
+              Tappable(
+                onTap: () => context.push(Routes.myPhoto),
+                label: s.myPhoto,
+                focusRadius: 52,
+                child: Avatar(session.look, label: s.yourPhoto, size: 104),
+              ),
               const SizedBox(width: 18),
               Expanded(
                 child: Column(
@@ -91,6 +97,13 @@ class MeTab extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: Column(
             children: spaced(10, [
+              item(
+                0,
+                WarugalIcons.camera,
+                s.myPhoto,
+                session.photoId == null ? s.noPhotoYet : s.myPhotoBody,
+                Routes.myPhoto,
+              ),
               if (!connected)
                 item(
                   0,

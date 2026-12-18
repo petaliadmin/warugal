@@ -44,6 +44,11 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
       - run: docker build -t warugal-api .
+      # Le traitement des photos doit marcher dans l'image (Alpine, musl).
+      - run: >
+          docker run --rm warugal-api node -e
+          "import('sharp').then(({default: s}) => s({create: {width: 8, height: 8, channels: 3,
+          background: '#c87828'}}).webp().toBuffer()).then((b) => console.log('sharp ok', b.length))"
 
   android:
     runs-on: ubuntu-latest
@@ -66,8 +71,21 @@ jobs:
         # Deux essais : un outil Android arrive parfois corrompu.
         env:
           API_URL: ${{ vars.API_URL || 'https://warugal-api.vercel.app' }}
+          # Notifications : réglages publics de l'application Android dans Firebase.
+          # Absents, l'APK fonctionne sans notifications.
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: |
-          build() { flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --dart-define=API_URL="$API_URL"; }
+          build() {
+            flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" \
+              --dart-define=API_URL="$API_URL" \
+              --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+              --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID" \
+              --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" \
+              --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
+          }
           build || { echo "::warning::Échec, deuxième essai"; build; }
           version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
           mkdir -p apk
@@ -75,6 +93,7 @@ jobs:
           # L'APK doit viser l'API et pouvoir utiliser Internet.
           unzip -p apk/*.apk lib/arm64-v8a/libapp.so | grep -qaF "$API_URL"
           unzip -p apk/*.apk AndroidManifest.xml | tr -d '\0' | grep -q android.permission.INTERNET
+          unzip -p apk/*.apk AndroidManifest.xml | tr -d '\0' | grep -q android.permission.RECORD_AUDIO
       - uses: actions/upload-artifact@v5
         with:
           name: warugal-apk

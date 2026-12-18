@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'journey.dart';
 import 'localized.dart';
 import 'profile.dart';
@@ -10,6 +12,8 @@ class Message {
     required this.text,
     this.clientId,
     this.voiceSeconds,
+    this.voiceId,
+    this.voiceBytes,
     this.pending = false,
   });
 
@@ -27,6 +31,12 @@ class Message {
   /// Durée d'un vocal ; nulle pour un message écrit.
   final int? voiceSeconds;
 
+  /// Son d'un vocal reçu ou envoyé, à télécharger.
+  final String? voiceId;
+
+  /// Son d'un vocal enregistré ici, gardé tant qu'il n'est pas envoyé.
+  final Uint8List? voiceBytes;
+
   /// En attente de réseau.
   final bool pending;
 
@@ -41,6 +51,8 @@ class Message {
     fromMe: fromMe,
     text: text,
     voiceSeconds: voiceSeconds,
+    voiceId: voiceId,
+    voiceBytes: voiceBytes,
     pending: pending,
   );
 }

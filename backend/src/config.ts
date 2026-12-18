@@ -1,3 +1,5 @@
+import { parseServiceAccount, type ServiceAccount } from './push/fcm.js';
+
 /** Réglages lus une seule fois au démarrage. Une valeur absente arrête l'API. */
 export interface Config {
   port: number;
@@ -15,6 +17,8 @@ export interface Config {
   demoPartners: boolean;
   corsOrigins: string[];
   trustProxy: number;
+  /** Compte de service Firebase. Absent : pas de notifications. */
+  fcmServiceAccount: ServiceAccount | undefined;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -61,5 +65,8 @@ export function readConfig(env: Env = process.env): Config {
     demoPartners,
     corsOrigins: list('CORS_ORIGINS'),
     trustProxy: Number(env.TRUST_PROXY ?? 0),
+    fcmServiceAccount: env.FCM_SERVICE_ACCOUNT?.trim()
+      ? parseServiceAccount(env.FCM_SERVICE_ACCOUNT)
+      : undefined,
   };
 }

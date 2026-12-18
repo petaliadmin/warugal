@@ -16,6 +16,7 @@ class Member {
     required this.language,
     required this.privacy,
     this.identityVerified = false,
+    this.photoId,
   });
 
   final String firstName;
@@ -26,4 +27,7 @@ class Member {
   final AppLanguage language;
   final Set<PrivacySetting> privacy;
   final bool identityVerified;
+
+  /// Photo envoyée au serveur ; nulle tant qu'il n'y en a pas.
+  final String? photoId;
 }

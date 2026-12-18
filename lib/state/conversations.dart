@@ -9,6 +9,7 @@ import '../domain/failure.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
 import '../domain/profile.dart';
+import 'media.dart';
 
 /// Les échanges en cours et leur parcours.
 class Conversations extends ChangeNotifier {
@@ -122,10 +123,16 @@ class Conversations extends ChangeNotifier {
     );
   }
 
-  Future<void> sendVoice(String id, int seconds) =>
-      _send(id, voiceSeconds: seconds < 1 ? 1 : seconds);
+  /// Envoie un vocal. Sans [bytes] (données fictives), seule la durée compte.
+  Future<void> sendVoice(String id, int seconds, {Uint8List? bytes}) =>
+      _send(id, voiceSeconds: seconds.clamp(1, 120), voiceBytes: bytes);
 
-  Future<void> _send(String id, {Localized? text, int? voiceSeconds}) async {
+  Future<void> _send(
+    String id, {
+    Localized? text,
+    int? voiceSeconds,
+    Uint8List? voiceBytes,
+  }) async {
     final conversation = byId(id);
     if (conversation == null || conversation.closed) return;
     final message = Message(
@@ -134,6 +141,7 @@ class Conversations extends ChangeNotifier {
       fromMe: true,
       text: text,
       voiceSeconds: voiceSeconds,
+      voiceBytes: voiceBytes,
       pending: !_online,
     );
     _append(id, message);
@@ -161,6 +169,10 @@ class Conversations extends ChangeNotifier {
     try {
       final sent = await _repository.send(id, message);
       if (_disposed) return false;
+      // Le son enregistré ici n'a pas besoin d'être retéléchargé.
+      if ((message.voiceBytes, sent.voiceId) case (final bytes?, final id?)) {
+        MediaLoader.current?.remember(id, bytes);
+      }
       _replace(id, message.key, sent);
       return true;
     } on FailureException catch (error) {

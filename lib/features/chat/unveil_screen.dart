@@ -98,7 +98,7 @@ class _UnveilScreenState extends State<UnveilScreen> {
     return HeroPage(
       image: (height) => Portrait(
         key: ValueKey(mine),
-        mine ? app.session.portrait.style : partner.portrait.style,
+        mine ? app.session.look : partner.look,
         label: mine
             ? s.yourPhoto
             : hidden

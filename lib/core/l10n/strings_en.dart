@@ -125,6 +125,24 @@ class StringsEn extends Strings {
   @override
   String get keepPhoto => 'Keep this photo';
   @override
+  String get shootPhoto => 'Take a photo';
+  @override
+  String get pickPhoto => 'Choose from gallery';
+  @override
+  String get removePhoto => 'Remove my photo';
+  @override
+  String get photoWaiting => 'Your photo has not been sent yet. Tap to retry.';
+  @override
+  String get myPhoto => 'My photo';
+  @override
+  String get myPhotoBody =>
+      'A recent photo, facing the camera, alone. Other members never see the '
+      'details hidden in the file, such as the place.';
+  @override
+  String get noPhotoYet =>
+      'Without a photo, your profile shows an illustration. A real photo '
+      'builds more trust.';
+  @override
   String get idImage => 'Verified identity card';
   @override
   String get idTitle => 'Prove it is really you';
@@ -659,6 +677,11 @@ class StringsEn extends Strings {
       'You are already talking to two people. That is the maximum.',
     Failure.alreadyExtended => 'The time was already extended once.',
     Failure.exchangeClosed => 'This conversation is over.',
+    Failure.invalidMedia =>
+      'This file could not be sent. Try another photo or record again.',
+    Failure.microphoneDenied =>
+      'Warugal cannot use the microphone. Allow it in your phone settings.',
+    Failure.notFound => 'This is no longer available.',
     Failure.unknown => 'Something went wrong. Try again.',
   };
   @override

@@ -98,7 +98,10 @@ class MessageBubble extends StatelessWidget {
                 ),
               if (text != null)
                 AppLabel(text, color: foreground)
-              else if (!message.pending)
+              // Les vocaux fictifs ont une transcription ; les vrais, pas encore.
+              else if (!message.pending &&
+                  message.voiceId == null &&
+                  message.voiceBytes == null)
                 AppLabel(s.transcribing, color: foreground),
             ],
           ),

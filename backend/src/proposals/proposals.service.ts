@@ -4,6 +4,7 @@ import { CONFIG, type Config } from '../config.js';
 import { Database, type Queryable } from '../db/database.js';
 import { countOpen, lockMembers, maxOpenExchanges, openPair } from '../exchanges/rules.js';
 import { type MemberRow, toProfile } from '../members/member.js';
+import { Notifier } from '../push/notifier.js';
 
 export const perDay = 3;
 
@@ -12,6 +13,7 @@ export class ProposalsService {
   constructor(
     private readonly db: Database,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly notifier: Notifier,
   ) {}
 
   /** Les profils du jour. La journée commence à minuit, heure de Dakar (UTC). */
@@ -84,7 +86,17 @@ export class ProposalsService {
   }
 
   /** Envoie un intérêt. S'il est réciproque, l'échange s'ouvre aussitôt. */
-  interest(memberId: string, profileId: string): Promise<{ status: 'sent' | 'matched'; exchangeId?: string }> {
+  async interest(memberId: string, profileId: string): Promise<{ status: 'sent' | 'matched'; exchangeId?: string }> {
+    const { event, ...answer } = await this.recordInterest(memberId, profileId);
+    // Après validation : une notification ne part jamais pour un changement annulé.
+    if (event === 'interest') await this.notifier.interest(profileId);
+    if (event === 'match') await this.notifier.match(profileId, memberId, answer.exchangeId!);
+    return answer;
+  }
+
+  private recordInterest(memberId: string, profileId: string): Promise<{
+    status: 'sent' | 'matched'; exchangeId?: string; event?: 'interest' | 'match';
+  }> {
     return this.db.transaction(async (tx) => {
       const members = await lockMembers(tx, [memberId, profileId]);
       const me = members.get(memberId);
@@ -112,7 +124,9 @@ export class ProposalsService {
       );
       const agrees = back !== undefined || (this.config.demoPartners && other.is_demo);
       // L'autre parle déjà à deux personnes : l'intérêt attend qu'il se libère.
-      if (!agrees || (await countOpen(tx, profileId)) >= maxOpenExchanges) return { status: 'sent' };
+      if (!agrees || (await countOpen(tx, profileId)) >= maxOpenExchanges) {
+        return { status: 'sent', event: 'interest' };
+      }
 
       await tx.many(
         `delete from app.interests where (from_id, to_id) in (($1, $2), ($2, $1))`,
@@ -123,7 +137,7 @@ export class ProposalsService {
         'insert into app.exchanges (woman_id, man_id) values ($1, $2) returning id',
         [woman, man],
       );
-      return { status: 'matched', exchangeId: exchange!.id };
+      return { status: 'matched', exchangeId: exchange!.id, event: 'match' };
     });
   }
 

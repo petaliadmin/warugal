@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:warugal/app.dart';
 import 'package:warugal/core/router/routes.dart';
+import 'package:warugal/data/device.dart';
 import 'package:warugal/domain/localized.dart';
 import 'package:warugal/domain/profile.dart';
 import 'package:warugal/features/meet/swipe_card.dart';
@@ -16,6 +20,7 @@ Future<AppState> open(
   AppLanguage language = AppLanguage.fr,
   Gender gender = Gender.woman,
   double textScale = 1,
+  Device device = const Device(),
 }) async {
   tester.view
     ..physicalSize = size
@@ -24,7 +29,10 @@ Future<AppState> open(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-  final state = AppState(session: Session(language: language));
+  final state = AppState(
+    session: Session(language: language),
+    device: device,
+  );
   await state.chooseGender(gender);
   await tester.pumpWidget(
     WarugalApp(key: UniqueKey(), state: state, initialRoute: route),
@@ -86,6 +94,26 @@ void main() {
     await settle(tester);
     expect(find.text('Barakallah'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('une photo choisie remplace aussitôt l’illustration', (
+    tester,
+  ) async {
+    final state = await open(
+      tester,
+      Routes.myPhoto,
+      device: const Device(photos: _Gallery()),
+    );
+    expect(find.byType(Image), findsNothing);
+    await tester.tap(find.text('Choisir dans la galerie'));
+    await settle(tester);
+    expect(state.session.newPhoto, isNotNull);
+    expect(find.byType(Image), findsWidgets);
+    expect(find.text('Retirer ma photo'), findsOneWidget);
+    await tester.tap(find.text('Retirer ma photo'));
+    await settle(tester);
+    expect(state.session.newPhoto, isNull);
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('la langue change toute l’interface', (tester) async {
@@ -172,4 +200,14 @@ void main() {
     expect(state.account.country.iso, 'IT');
     expect(find.text('+39'), findsOneWidget);
   });
+}
+
+/// Galerie qui renvoie toujours la même image : un pixel PNG.
+class _Gallery implements PhotoSource {
+  const _Gallery();
+
+  @override
+  Future<Uint8List?> pick({required bool camera}) async => base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  );
 }

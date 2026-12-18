@@ -27,6 +27,7 @@ export interface MemberRow {
   paused: boolean;
   identity_verified_at: Date | null;
   is_demo: boolean;
+  photo_id: string | null;
 }
 
 /** Ce qu'un membre voit d'un autre. Jamais le numéro ni les réglages. */
@@ -45,6 +46,8 @@ export function toProfile(row: MemberRow, photoShown = false) {
     openToPolygamy: row.open_to_polygamy,
     familyInformed: row.family_informed,
     identityVerified: row.identity_verified_at !== null,
+    /** Lue par `GET /media/{photoId}` ; nulle tant qu'aucune photo n'est envoyée. */
+    photoId: row.photo_id,
     photoBlurred: row.blur_photo,
     photoShown: !row.blur_photo || photoShown,
   };

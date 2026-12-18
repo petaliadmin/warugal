@@ -134,6 +134,25 @@ class StringsFr extends Strings {
   @override
   String get keepPhoto => 'Garder cette photo';
   @override
+  String get shootPhoto => 'Prendre une photo';
+  @override
+  String get pickPhoto => 'Choisir dans la galerie';
+  @override
+  String get removePhoto => 'Retirer ma photo';
+  @override
+  String get photoWaiting =>
+      'Votre photo n’est pas encore partie. Touchez pour réessayer.';
+  @override
+  String get myPhoto => 'Ma photo';
+  @override
+  String get myPhotoBody =>
+      'Une photo récente, de face, seule. Les autres membres ne voient jamais '
+      'les informations cachées dans le fichier, comme le lieu.';
+  @override
+  String get noPhotoYet =>
+      'Sans photo, votre profil montre une illustration. Une vraie photo '
+      'inspire davantage confiance.';
+  @override
   String get idImage => 'Carte d’identité vérifiée';
   @override
   String get idTitle => 'Prouvez que c’est bien vous';
@@ -669,6 +688,9 @@ class StringsFr extends Strings {
       'Vous parlez déjà à deux personnes. C’est le maximum.',
     Failure.alreadyExtended => 'Le délai a déjà été prolongé une fois.',
     Failure.exchangeClosed => 'Cet échange est terminé.',
+    Failure.invalidMedia => 'Ce fichier n’a pas pu être envoyé. Essayez une autre photo ou réenregistrez.',
+    Failure.microphoneDenied => 'Warugal n’a pas accès au micro. Autorisez-le dans les réglages du téléphone.',
+    Failure.notFound => 'Ce contenu n’est plus disponible.',
     Failure.unknown => 'Quelque chose n’a pas marché. Réessayez.',
   };
   @override

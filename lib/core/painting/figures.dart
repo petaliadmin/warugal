@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../theme/app_colors.dart';
+import '../widgets/photo.dart';
 import 'svg_path.dart';
 
 /// Les trois silhouettes : homme, aîné, femme voilée. Sans visage, par pudeur.
@@ -110,13 +111,26 @@ void paintFigure(
   canvas.restore();
 }
 
-/// Fond et tenue d'un portrait de profil.
+/// Fond et tenue d'un portrait de profil, et la vraie photo s'il y en a une.
 class PortraitStyle {
-  const PortraitStyle(this.background, this.pattern, this.figure);
+  const PortraitStyle(
+    this.background,
+    this.pattern,
+    this.figure, {
+    this.picture,
+  });
 
   final Color background;
   final Color pattern;
   final Figure figure;
+
+  /// Montrée à la place de l'illustration, qui reste en attendant le
+  /// téléchargement ou si celui-ci échoue.
+  final Picture? picture;
+
+  PortraitStyle withPicture(Picture? picture) => picture == null
+      ? this
+      : PortraitStyle(background, pattern, figure, picture: picture);
 }
 
 /// Portraits illustrés : ils remplacent les vraies photos dans cette phase.

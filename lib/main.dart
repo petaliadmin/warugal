@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'app.dart';
 import 'core/router/routes.dart';
 import 'domain/localized.dart';
+import 'platform/phone.dart';
 import 'state/app_scope.dart';
 import 'state/session.dart';
 
@@ -18,12 +19,17 @@ Future<void> main() async {
   final session = Session(
     language: deviceLanguage == 'en' ? AppLanguage.en : AppLanguage.fr,
   );
+  final device = await phoneDevice();
   if (_apiUrl.isEmpty) {
-    final state = AppState(session: session);
+    final state = AppState(session: session, device: device);
     await state.load();
     return runApp(WarugalApp(state: state));
   }
-  final state = AppState.connected(apiBase(_apiUrl), session: session);
+  final state = AppState.connected(
+    apiBase(_apiUrl),
+    session: session,
+    device: device,
+  );
   final signedIn = await state.resume();
   runApp(WarugalApp(state: state, initialRoute: signedIn ? Routes.meet : null));
 }

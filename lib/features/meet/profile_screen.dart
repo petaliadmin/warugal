@@ -84,7 +84,7 @@ class ProfileScreen extends StatelessWidget {
               Stack(
                 children: [
                   Portrait(
-                    profile.portrait.style,
+                    profile.look,
                     label: hidden
                         ? s.blurredPhotoOf(profile.firstName)
                         : s.photoOf(profile.firstName),

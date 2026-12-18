@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../domain/conversation.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
@@ -71,4 +73,18 @@ abstract interface class ConversationRepository {
   Future<int> extend(String conversationId);
   Future<void> close(String conversationId, {String? farewell});
   Future<void> report(String memberId, ReportReason reason);
+}
+
+/// Photos, vocaux et téléphones à prévenir.
+abstract interface class MediaRepository {
+  /// Envoie la photo du membre ; renvoie son identifiant.
+  Future<String> uploadPhoto(Uint8List jpeg);
+  Future<void> removePhoto();
+
+  /// Fichier [id] ; la version floutée d'une photo si [preview].
+  Future<Uint8List> read(String id, {bool preview = false});
+
+  /// Ce téléphone recevra les notifications du membre connecté.
+  Future<void> registerDevice(String token, String platform);
+  Future<void> forgetDevice(String token);
 }

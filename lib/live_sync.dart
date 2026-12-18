@@ -7,8 +7,8 @@ import 'state/app_scope.dart';
 /// Tient l'app à jour tant qu'elle est à l'écran, sans user la batterie ni le
 /// forfait en arrière-plan.
 ///
-/// Une interrogation régulière suffit pour deux échanges au plus. Un canal
-/// temps réel pourra la remplacer sans toucher aux écrans.
+/// Une interrogation régulière suffit pour deux échanges au plus ; une
+/// notification reçue déclenche aussitôt une mise à jour.
 class LiveSync extends StatefulWidget {
   const LiveSync({super.key, required this.state, required this.child});
 
@@ -23,6 +23,7 @@ class LiveSync extends StatefulWidget {
 
 class _LiveSyncState extends State<LiveSync> with WidgetsBindingObserver {
   Timer? _timer;
+  StreamSubscription<Object?>? _pushes;
   bool _running = false;
   int _day = DateTime.now().toUtc().day;
 
@@ -31,6 +32,7 @@ class _LiveSyncState extends State<LiveSync> with WidgetsBindingObserver {
     super.initState();
     if (!widget.state.connected) return;
     WidgetsBinding.instance.addObserver(this);
+    _pushes = widget.state.pushes.listen((_) => unawaited(_sync()));
     _start();
   }
 
@@ -68,6 +70,7 @@ class _LiveSyncState extends State<LiveSync> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_pushes?.cancel());
     _timer?.cancel();
     super.dispose();
   }

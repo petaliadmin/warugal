@@ -11,6 +11,7 @@ import '../../core/widgets/portrait.dart';
 import '../../core/widgets/tappable.dart';
 import '../../state/app_scope.dart';
 import '../../state/session.dart';
+import '../me/my_photo_screen.dart';
 
 /// Choix de la visibilité de sa photo : visible, sauf si l'on préfère le flou.
 class PhotoScreen extends StatefulWidget {
@@ -73,7 +74,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: Portrait(
-            session.portrait.style,
+            session.look,
             label: s.yourPhoto,
             height: 330 * heroScale(context),
             focusY: 0.35,
@@ -96,6 +97,8 @@ class _PhotoScreenState extends State<PhotoScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        const PhotoActions(),
       ],
       actions: [PrimaryButton(s.keepPhoto, busy: _busy, onTap: _next)],
     );

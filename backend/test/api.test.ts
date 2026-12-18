@@ -5,10 +5,22 @@ import { after, before, beforeEach, test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
+import sharp from 'sharp';
 import { prepareLocal } from '../dev/migrate.js';
 import { AppModule } from '../src/app.module.js';
 import { readConfig } from '../src/config.js';
 import { configure } from '../src/configure.js';
+import type { PushMessage } from '../src/push/fcm.js';
+
+/** Notifications envoyées pendant le test ; « gone… » imite une application désinstallée. */
+const pushes: { token: string; message: PushMessage }[] = [];
+const fakePush = {
+  async send(token: string, message: PushMessage) {
+    if (token.startsWith('gone')) return 'unregistered' as const;
+    pushes.push({ token, message });
+    return 'sent' as const;
+  },
+};
 
 const admin = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5432/postgres';
 const name = `warugal_test_${process.pid}`;
@@ -32,7 +44,7 @@ before(async () => {
   const config = readConfig({
     DATABASE_URL: databaseUrl, AUTH_MODE: 'local', SMS_COUNTRIES: 'SN,FR', TRUST_PROXY: '1',
   });
-  app = configure(await NestFactory.create(AppModule.with(config), { logger: false }), config);
+  app = configure(await NestFactory.create(AppModule.with(config, fakePush), { logger: false }), config);
   await app.listen(0, '127.0.0.1');
   base = `${await app.getUrl()}/v1`;
 });
@@ -43,7 +55,10 @@ after(async () => {
   await runAdmin(`drop database if exists ${name} with (force)`);
 });
 
-beforeEach(() => db.query('truncate auth.users cascade; truncate app.reports'));
+beforeEach(async () => {
+  pushes.length = 0;
+  await db.query('truncate auth.users cascade; truncate app.reports');
+});
 
 interface Answer { status: number; body: any }
 let requests = 0;
@@ -88,6 +103,28 @@ class Member {
     const { status, body } = await this.call('GET', '/proposals/today');
     assert.equal(status, 200);
     return body.items as any[];
+  }
+
+  /** Envoi multipart : un fichier et des champs texte. */
+  async upload(method: string, path: string, field: string, bytes: Buffer, type: string, fields: object = {}) {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, String(value));
+    form.append(field, new Blob([new Uint8Array(bytes)], { type }), 'fichier');
+    const response = await fetch(base + path, {
+      method, body: form,
+      headers: { authorization: `Bearer ${this.token}`, 'x-forwarded-for': `10.1.0.${requests++ & 255}` },
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : undefined } as Answer;
+  }
+
+  /** Lit un fichier ; renvoie le statut et les octets. */
+  async media(id: string, variant?: 'preview') {
+    const response = await fetch(`${base}/media/${id}${variant ? '?variant=preview' : ''}`, {
+      headers: { authorization: `Bearer ${this.token}`, 'x-forwarded-for': `10.2.0.${requests++ & 255}` },
+    });
+    return { status: response.status, type: response.headers.get('content-type'),
+      cache: response.headers.get('cache-control'), bytes: Buffer.from(await response.arrayBuffer()) };
   }
 
   async exchange() {
@@ -350,4 +387,130 @@ test('aucune table n’est lisible sans passer par l’API', async () => {
      where nspname = 'app' and relkind = 'r' and not relrowsecurity`,
   );
   assert.deepEqual(rows, []);
+});
+
+/** Photo de téléphone : JPEG 1600 × 1200 avec une position GPS dans l'EXIF. */
+const phonePhoto = () =>
+  sharp({ create: { width: 1600, height: 1200, channels: 3, background: { r: 200, g: 120, b: 40 } } })
+    .jpeg()
+    .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '14/1 41/1 0/1' } })
+    .toBuffer();
+
+/** En-tête minimal d'un fichier .m4a. */
+const voiceNote = (size = 4000) =>
+  Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypM4A '), Buffer.alloc(size, 7)]);
+
+test('photo : réduite, sans métadonnées, visible des seules personnes liées', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const stranger = await Member.join('Inconnu', 'man');
+  assert.equal((await awa.upload('PUT', '/me/photo', 'photo', Buffer.from('pas une image'), 'image/jpeg')).body.code,
+    'invalid_media');
+  const { status, body } = await awa.upload('PUT', '/me/photo', 'photo', await phonePhoto(), 'image/jpeg');
+  assert.equal(status, 200, JSON.stringify(body));
+  const photoId = body.photoId as string;
+  assert.equal((await awa.call('GET', '/me')).body.photoId, photoId);
+
+  const own = await awa.media(photoId);
+  assert.equal(own.status, 200);
+  assert.equal(own.type, 'image/webp');
+  assert.match(own.cache!, /immutable/);
+  const meta = await sharp(own.bytes).metadata();
+  assert.ok(meta.width! <= 720 && meta.height! <= 960, `${meta.width}×${meta.height}`);
+  assert.equal(meta.exif, undefined, 'la position GPS est retirée');
+
+  assert.equal((await stranger.media(photoId)).status, 404, 'personne sans lien');
+  assert.equal((await stranger.media(photoId, 'preview')).status, 404);
+  await Promise.all([awa.today(), ali.today()]);
+  assert.equal((await ali.media(photoId)).status, 200, 'profil proposé : photo nette par défaut');
+  const proposed = (await ali.today()).find((item) => item.profile.id === awa.id);
+  assert.equal(proposed.profile.photoId, photoId);
+
+  // Une nouvelle photo remplace l'ancienne, qui n'est plus lisible.
+  const second = (await awa.upload('PUT', '/me/photo', 'photo', await phonePhoto(), 'image/jpeg')).body.photoId;
+  assert.notEqual(second, photoId);
+  assert.equal((await ali.media(photoId)).status, 404);
+  assert.equal((await awa.call('DELETE', '/me/photo')).status, 204);
+  assert.equal((await awa.call('GET', '/me')).body.photoId, null);
+  assert.equal((await db.query('select count(*)::int as n from app.media')).rows[0].n, 0);
+});
+
+test('photo floutée : seule la version floue part, jusqu’à l’accord', async () => {
+  const awa = await Member.join('Awa', 'woman', { blurPhoto: true });
+  const ali = await Member.join('Ali', 'man');
+  const photoId = (await awa.upload('PUT', '/me/photo', 'photo', await phonePhoto(), 'image/jpeg')).body.photoId;
+  const exchangeId = await match(awa, ali);
+  assert.equal((await ali.media(photoId)).status, 403, 'version nette refusée');
+  const preview = await ali.media(photoId, 'preview');
+  assert.equal(preview.status, 200);
+  const small = await sharp(preview.bytes).metadata();
+  assert.ok(small.width! <= 64, 'la version floue est minuscule');
+  await awa.call('PUT', `/exchanges/${exchangeId}/my-photo`, { shown: true });
+  assert.equal((await ali.media(photoId)).status, 200);
+  await awa.call('PUT', `/exchanges/${exchangeId}/my-photo`, { shown: false });
+  assert.equal((await ali.media(photoId)).status, 403, 'l’accord se retire');
+});
+
+test('vocal : enregistré avec son message, lisible des deux seuls membres', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const other = await Member.join('Autre', 'man');
+  const id = await match(awa, ali);
+  const clientId = randomUUID();
+  const send = () =>
+    awa.upload('POST', `/exchanges/${id}/voice`, 'audio', voiceNote(), 'audio/mp4', { clientId, seconds: 7 });
+  assert.equal((await awa.upload('POST', `/exchanges/${id}/voice`, 'audio', Buffer.from('ID3 pas un m4a'),
+    'audio/mpeg', { clientId, seconds: 7 })).body.code, 'invalid_media');
+  assert.equal((await awa.upload('POST', `/exchanges/${id}/voice`, 'audio', voiceNote(), 'audio/mp4',
+    { clientId, seconds: 500 })).status, 400);
+  const [first, retry] = await Promise.all([send(), send()]);
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  assert.deepEqual(first.body, retry.body, 'un nouvel essai ne crée pas de doublon');
+  assert.equal(first.body.text, null);
+  assert.equal(first.body.voice.seconds, 7);
+  assert.equal((await db.query('select count(*)::int as n from app.media')).rows[0].n, 1);
+
+  const seen = (await ali.exchange()).messages.at(-1);
+  assert.equal(seen.fromMe, false);
+  assert.deepEqual(seen.voice, first.body.voice);
+  const heard = await ali.media(seen.voice.id);
+  assert.equal(heard.status, 200);
+  assert.equal(heard.type, 'audio/mp4');
+  assert.ok(heard.bytes.equals(voiceNote()));
+  assert.equal((await other.media(seen.voice.id)).status, 404);
+  assert.equal((await ali.upload('POST', `/exchanges/${id}/voice`, 'audio', voiceNote(2_000_000), 'audio/mp4',
+    { clientId: randomUUID(), seconds: 9 })).body.code, 'too_large');
+});
+
+test('notifications : discrètes par défaut, jamais le contenu, jetons périmés oubliés', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const ali = await Member.join('Ali', 'man');
+  const token = (name: string) => `${name}-${'x'.repeat(30)}`;
+  assert.equal((await awa.call('PUT', '/me/devices', { token: token('awa'), platform: 'android' })).status, 204);
+  assert.equal((await ali.call('PUT', '/me/devices', { token: token('ali'), platform: 'android' })).status, 204);
+  assert.equal((await ali.call('PUT', '/me/devices', { token: 'court', platform: 'android' })).status, 400);
+  await ali.call('PATCH', '/me/settings', { discreetAlerts: false, language: 'en' });
+
+  await Promise.all([awa.today(), ali.today()]);
+  await awa.call('POST', `/proposals/${ali.id}/interest`);
+  assert.deepEqual(pushes.map((p) => [p.token, p.message.body]), [
+    [token('ali'), 'Someone is interested in your profile.'],
+  ]);
+  pushes.length = 0;
+  const { body } = await ali.call('POST', `/proposals/${awa.id}/interest`);
+  assert.deepEqual(pushes.map((p) => [p.token, p.message.body, p.message.data]), [
+    [token('awa'), 'Vous avez du nouveau sur Warugal.', { type: 'match', exchangeId: body.exchangeId }],
+  ]);
+  pushes.length = 0;
+  await awa.call('POST', `/exchanges/${body.exchangeId}/messages`, { clientId: randomUUID(), text: 'Secret' });
+  assert.deepEqual(pushes.map((p) => p.message.body), ['Awa sent you a message.']);
+  assert.ok(!JSON.stringify(pushes).includes('Secret'), 'le texte du message ne part pas');
+
+  // Le téléphone a désinstallé l'application : son jeton est effacé.
+  await awa.call('PUT', '/me/devices', { token: token('gone'), platform: 'android' });
+  await ali.call('POST', `/exchanges/${body.exchangeId}/messages`, { clientId: randomUUID(), text: 'Salut' });
+  const left = (await db.query('select token from app.devices order by token')).rows.map((r) => r.token);
+  assert.deepEqual(left, [token('ali'), token('awa')]);
+  assert.equal((await ali.call('DELETE', `/me/devices/${token('ali')}`)).status, 204);
+  assert.equal((await db.query('select count(*)::int as n from app.devices')).rows[0].n, 1);
 });

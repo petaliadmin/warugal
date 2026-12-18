@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import '../domain/conversation.dart';
+import '../domain/failure.dart';
 import '../domain/journey.dart';
 import '../domain/localized.dart';
 import '../domain/member.dart';
@@ -126,4 +129,25 @@ class FakeConversationRepository implements ConversationRepository {
 
   @override
   Future<void> report(String memberId, ReportReason reason) async {}
+}
+
+/// Rien ne quitte le téléphone : la photo choisie reste affichée localement.
+class FakeMediaRepository implements MediaRepository {
+  const FakeMediaRepository();
+
+  @override
+  Future<String> uploadPhoto(Uint8List jpeg) async => 'locale';
+
+  @override
+  Future<void> removePhoto() async {}
+
+  @override
+  Future<Uint8List> read(String id, {bool preview = false}) =>
+      throw const FailureException(Failure.notFound);
+
+  @override
+  Future<void> registerDevice(String token, String platform) async {}
+
+  @override
+  Future<void> forgetDevice(String token) async {}
 }

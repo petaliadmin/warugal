@@ -42,13 +42,25 @@ class Portrait extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final picture = Illustration(
+    final alignment = Alignment(0, focusY * 2 - 1);
+    final illustration = Illustration(
       PortraitScene(style),
       label: label,
       width: width,
       height: height,
-      alignment: Alignment(0, focusY * 2 - 1),
+      alignment: alignment,
     );
+    final photo = style.picture;
+    final picture = photo == null
+        ? illustration
+        : _Photo(
+            photo.provider(blurred: blur > 0),
+            label: label,
+            width: width,
+            height: height,
+            alignment: alignment,
+            fallback: illustration,
+          );
     if (blur == 0 && transition == Duration.zero && zoom == 1) return picture;
     return ClipRect(
       child: TweenAnimationBuilder<double>(
@@ -73,6 +85,64 @@ class Portrait extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Vraie photo, en fondu sur l'illustration ; l'illustration reste si le
+/// téléchargement échoue (réseau coupé, photo retirée).
+class _Photo extends StatelessWidget {
+  const _Photo(
+    this.image, {
+    required this.label,
+    required this.width,
+    required this.height,
+    required this.alignment,
+    required this.fallback,
+  });
+
+  final ImageProvider image;
+  final String? label;
+  final double width;
+  final double height;
+  final Alignment alignment;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    image: label != null,
+    label: label,
+    child: SizedBox(
+      width: width,
+      height: height,
+      child: Image(
+        image: image,
+        fit: BoxFit.cover,
+        alignment: alignment,
+        width: width,
+        height: height,
+        // La version floue est minuscule : le filtrage lisse ses pixels.
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => fallback,
+        frameBuilder: (context, child, frame, synchronous) {
+          if (synchronous) return child;
+          return Stack(
+            fit: StackFit.passthrough,
+            children: [
+              ExcludeSemantics(child: fallback),
+              AnimatedOpacity(
+                opacity: frame == null ? 0 : 1,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 250),
+                child: child,
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
 
 /// Portrait rond.

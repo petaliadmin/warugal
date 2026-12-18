@@ -324,11 +324,11 @@ class MeetingScreen extends StatelessWidget {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  Avatar(app.session.portrait.style, label: s.you, size: 64),
+                  Avatar(app.session.look, label: s.you, size: 64),
                   if (app.session.hasWali)
                     Avatar(Portraits.moussa, label: s.waliName, size: 64),
                   Avatar(
-                    partner.portrait.style,
+                    partner.look,
                     label: partner.firstName,
                     size: 64,
                     blur: conversation.partnerPhotoHidden ? 4 : 0,

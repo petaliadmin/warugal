@@ -2,7 +2,9 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors.js';
 import { CONFIG, type Config } from '../config.js';
 import { Database, type Queryable } from '../db/database.js';
+import { maxVoiceBytes, isM4a, voiceMime } from '../media/media.service.js';
 import { type MemberRow, toProfile } from '../members/member.js';
+import { Notifier } from '../push/notifier.js';
 import { extensionDays, lockMembers, nextStage, type Stage } from './rules.js';
 
 interface ExchangeRow {
@@ -19,9 +21,16 @@ interface MessageRow {
   id: number;
   client_id: string;
   sender_id: string;
-  body: string;
+  body: string | null;
   created_at: Date | string;
+  voice_id: string | null;
+  voice_seconds: number | null;
 }
+
+/** Colonnes d'un message, avec la durée de son vocal. */
+const messageColumns = `m.id, m.client_id, m.sender_id, m.body, m.created_at, m.voice_id,
+  v.seconds as voice_seconds`;
+const messageSource = 'app.messages m left join app.media v on v.id = m.voice_id';
 
 interface ViewRow extends ExchangeRow {
   started_at: Date;
@@ -41,6 +50,7 @@ export class ExchangesService {
   constructor(
     private readonly db: Database,
     @Inject(CONFIG) private readonly config: Config,
+    private readonly notifier: Notifier,
   ) {}
 
   /**
@@ -55,8 +65,8 @@ export class ExchangesService {
          (select jsonb_agg(jsonb_build_object('member_id', c.member_id, 'stage', c.stage))
             from app.stage_consents c where c.exchange_id = e.id) as consents,
          (select jsonb_agg(to_jsonb(l) order by l.id) from (
-            select id, client_id, sender_id, body, created_at from app.messages
-            where exchange_id = e.id order by id desc limit ${recent}) l) as messages
+            select ${messageColumns} from ${messageSource}
+            where m.exchange_id = e.id order by m.id desc limit ${recent}) l) as messages
        from app.exchanges e
        join app.members p on p.id = case when e.woman_id = $1 then e.man_id else e.woman_id end
        left join app.photo_grants theirs on theirs.owner_id = p.id and theirs.viewer_id = $1
@@ -111,9 +121,9 @@ export class ExchangesService {
     await this.find(this.db, memberId, id);
     const rows = await this.db.many<MessageRow>(
       `select * from (
-         select id, client_id, sender_id, body, created_at from app.messages
-         where exchange_id = $1 and ($2::bigint is null or id > $2) and ($3::bigint is null or id < $3)
-         order by case when $2::bigint is null then id end desc, id limit 100
+         select ${messageColumns} from ${messageSource}
+         where m.exchange_id = $1 and ($2::bigint is null or m.id > $2) and ($3::bigint is null or m.id < $3)
+         order by case when $2::bigint is null then m.id end desc, m.id limit 100
        ) m order by id`,
       [id, after ?? null, before ?? null],
     );
@@ -121,25 +131,66 @@ export class ExchangesService {
   }
 
   send(memberId: string, id: string, clientId: string, text: string) {
-    return this.db.transaction(async (tx) => {
+    return this.deliver(memberId, id, clientId, async (tx) =>
+      (await tx.one<{ id: number }>(
+        `insert into app.messages (exchange_id, sender_id, client_id, body) values ($1, $2, $3, $4)
+         returning id`,
+        [id, memberId, clientId, text],
+      ))!.id,
+    );
+  }
+
+  /** Message vocal : le son et le message sont enregistrés ensemble, ou pas du tout. */
+  sendVoice(memberId: string, id: string, clientId: string, audio: Buffer, seconds: number) {
+    if (!isM4a(audio) || audio.length > maxVoiceBytes) {
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_media');
+    }
+    return this.deliver(memberId, id, clientId, async (tx) => {
+      const media = await tx.one<{ id: string }>(
+        `insert into app.media (owner_id, kind, mime, content, seconds)
+         values ($1, 'voice', $2, $3, $4) returning id`,
+        [memberId, voiceMime, audio, seconds],
+      );
+      return (await tx.one<{ id: number }>(
+        `insert into app.messages (exchange_id, sender_id, client_id, voice_id) values ($1, $2, $3, $4)
+         returning id`,
+        [id, memberId, clientId, media!.id],
+      ))!.id;
+    });
+  }
+
+  /**
+   * Enregistre un message une seule fois : un nouvel essai avec le même
+   * [clientId], après une coupure, renvoie le message déjà reçu.
+   */
+  private async deliver(
+    memberId: string, id: string, clientId: string, insert: (tx: Queryable) => Promise<number>,
+  ) {
+    const message = await this.db.transaction(async (tx) => {
       const exchange = await this.find(tx, memberId, id, 'for share');
+      // Verrou sur ce couple : deux essais simultanés ne créent pas deux messages.
+      await tx.many('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`${memberId}:${clientId}`]);
       const known = await tx.one<MessageRow & { exchange_id: string }>(
-        'select * from app.messages where sender_id = $1 and client_id = $2',
+        `select ${messageColumns}, m.exchange_id from ${messageSource}
+         where m.sender_id = $1 and m.client_id = $2`,
         [memberId, clientId],
       );
       if (known) {
         if (known.exchange_id !== id) throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_request');
-        return toMessage(memberId, known);
+        return { row: known, fresh: false, exchange };
       }
       this.assertOpen(exchange);
+      const messageId = await insert(tx);
       const row = await tx.one<MessageRow>(
-        `insert into app.messages (exchange_id, sender_id, client_id, body) values ($1, $2, $3, $4)
-         on conflict (sender_id, client_id) do update set client_id = excluded.client_id
-         returning id, client_id, sender_id, body, created_at`,
-        [id, memberId, clientId, text],
+        `select ${messageColumns} from ${messageSource} where m.id = $1`,
+        [messageId],
       );
-      return toMessage(memberId, row!);
+      return { row: row!, fresh: true, exchange };
     });
+    if (message.fresh) {
+      await this.notifier.newMessage(partnerOf(message.exchange, memberId), memberId, id);
+    }
+    return toMessage(memberId, message.row);
   }
 
   async read(memberId: string, id: string, lastMessageId: number): Promise<void> {
@@ -271,5 +322,6 @@ const toMessage = (memberId: string, row: MessageRow) => ({
   clientId: row.client_id,
   fromMe: row.sender_id === memberId,
   text: row.body,
+  voice: row.voice_id ? { id: row.voice_id, seconds: row.voice_seconds } : null,
   sentAt: new Date(row.created_at).toISOString(),
 });

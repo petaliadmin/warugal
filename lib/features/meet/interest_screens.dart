@@ -86,7 +86,7 @@ class NotificationsScreen extends StatelessWidget {
         if (partner != null)
           NewsTile(
             leading: Avatar(
-              partner.portrait.style,
+              partner.look,
               blur: context.app.isPhotoHidden(partner) ? 4 : 0,
             ),
             title: s.saidYes(partner.firstName),
@@ -148,10 +148,7 @@ class _News extends StatelessWidget {
         if (tiles.isEmpty) AppLabel.muted(s.noNews),
         for (final (i, (c, detail, route)) in tiles.indexed)
           NewsTile(
-            leading: Avatar(
-              c.partner.portrait.style,
-              blur: c.partnerPhotoHidden ? 4 : 0,
-            ),
+            leading: Avatar(c.partner.look, blur: c.partnerPhotoHidden ? 4 : 0),
             title: c.partner.firstName,
             detail: detail,
             time: c.lastActivity.of(app.session.language),

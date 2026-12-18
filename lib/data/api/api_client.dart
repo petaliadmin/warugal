@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../../domain/failure.dart';
 import 'token_store.dart';
@@ -57,7 +59,47 @@ class ApiClient {
   /// Appel sans jeton, pour se connecter.
   Future<Object?> open(String path, Json body) => _send('POST', path, body);
 
-  Future<Object?> _authorized(String method, String path, [Json? body]) async {
+  /// Envoie un fichier en multipart, avec des champs texte.
+  Future<Object?> upload(
+    String method,
+    String path, {
+    required String field,
+    required Uint8List bytes,
+    required String filename,
+    required String contentType,
+    Map<String, String> fields = const {},
+  }) => _withToken((token) async {
+    final request = http.MultipartRequest(method, _url(path))
+      ..fields.addAll(fields)
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          field,
+          bytes,
+          filename: filename,
+          contentType: _mediaType(contentType),
+        ),
+      );
+    return _decode(await _exchange(request, token, timeout * 3));
+  });
+
+  /// Télécharge un fichier : photo ou vocal.
+  Future<Uint8List> download(String path) => _withToken((token) async {
+    final response = await _exchange(
+      http.Request('GET', _url(path)),
+      token,
+      timeout * 2,
+    );
+    if (response.statusCode < 300) return response.bodyBytes;
+    _decode(response);
+    throw const FailureException(Failure.unknown);
+  });
+
+  Future<Object?> _authorized(String method, String path, [Json? body]) =>
+      _withToken((token) => _send(method, path, body, token));
+
+  /// Ajoute le jeton, le renouvelle à temps, et réessaie une fois s'il a
+  /// expiré entre-temps.
+  Future<T> _withToken<T>(Future<T> Function(String token) send) async {
     var tokens = _tokens;
     if (tokens == null) throw const FailureException(Failure.signedOut);
     if (DateTime.now().isAfter(tokens.expiresAt.subtract(_margin))) {
@@ -66,13 +108,13 @@ class ApiClient {
     tokens = _tokens;
     if (tokens == null) throw const FailureException(Failure.signedOut);
     try {
-      return await _send(method, path, body, tokens.access);
+      return await send(tokens.access);
     } on FailureException catch (error) {
       if (error.failure != Failure.signedOut) rethrow;
       await _refresh(tokens);
       final renewed = _tokens;
       if (renewed == null) rethrow;
-      return _send(method, path, body, renewed.access);
+      return send(renewed.access);
     }
   }
 
@@ -97,27 +139,39 @@ class ApiClient {
     }
   }
 
+  Uri _url(String path) => _base.resolve('v1/$path');
+
   Future<Object?> _send(
     String method,
     String path, [
     Json? body,
     String? token,
   ]) async {
-    final request = http.Request(method, _base.resolve('v1/$path'));
-    request.headers['Accept'] = 'application/json';
-    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    final request = http.Request(method, _url(path));
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.bodyBytes = utf8.encode(jsonEncode(body));
     }
-    final http.Response response;
+    return _decode(await _exchange(request, token, timeout));
+  }
+
+  Future<http.Response> _exchange(
+    http.BaseRequest request,
+    String? token,
+    Duration limit,
+  ) async {
+    request.headers['Accept'] = 'application/json';
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
     try {
-      response = await http.Response.fromStream(await _http.send(request))
-          .timeout(timeout);
+      return await http.Response.fromStream(await _http.send(request))
+          .timeout(limit);
     } on Exception {
       // Coupure, délai dépassé, nom introuvable : même remède pour le membre.
       throw const FailureException(Failure.offline);
     }
+  }
+
+  Object? _decode(http.Response response) {
     final Object? json;
     try {
       final text = utf8.decode(response.bodyBytes);
@@ -144,7 +198,12 @@ class ApiClient {
     'too_many_exchanges' => Failure.tooManyExchanges,
     'already_extended' => Failure.alreadyExtended,
     'exchange_closed' => Failure.exchangeClosed,
+    'invalid_media' => Failure.invalidMedia,
+    'too_large' => Failure.invalidMedia,
+    'photo_hidden' || 'not_found' => Failure.notFound,
     _ when status == 502 || status == 503 || status == 504 => Failure.offline,
     _ => Failure.unknown,
   };
+
+  static MediaType _mediaType(String value) => MediaType.parse(value);
 }

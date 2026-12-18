@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -113,5 +114,71 @@ void main() {
       final api = client((_) => answer({'code': code}, status));
       await expectLater(api.open('auth/verify', {}), fails(failure));
     }
+  });
+
+  test('envoie un fichier en multipart, avec ses champs', () async {
+    late http.Request seen;
+    final api = client((request) {
+      seen = request;
+      return answer({'id': 4}, 201);
+    });
+    await api.signIn(tokens('a'));
+    final json = await api.upload(
+      'POST',
+      'exchanges/x/voice',
+      field: 'audio',
+      bytes: Uint8List.fromList([0, 0, 0, 24, ...'ftypM4A '.codeUnits]),
+      filename: 'vocal.m4a',
+      contentType: 'audio/mp4',
+      fields: {'clientId': 'c1', 'seconds': '7'},
+    );
+    expect(json, {'id': 4});
+    expect(calls, ['POST /base/v1/exchanges/x/voice Bearer access-a']);
+    expect(seen.headers['content-type'], startsWith('multipart/form-data'));
+    final body = latin1.decode(seen.bodyBytes);
+    expect(body, contains('name="seconds"\r\n\r\n7'));
+    expect(body, contains('filename="vocal.m4a"'));
+    expect(body, contains('content-type: audio/mp4'));
+    expect(body, contains('ftypM4A'));
+  });
+
+  test('télécharge un fichier, et renouvelle le jeton si besoin', () async {
+    var first = true;
+    final api = client((request) {
+      if (request.url.path.endsWith('auth/refresh')) {
+        return answer(tokens('b').toJson());
+      }
+      if (first) {
+        first = false;
+        return answer({'code': 'unauthorized'}, 401);
+      }
+      return http.Response.bytes([1, 2, 3], 200);
+    });
+    await api.signIn(tokens('a'));
+    expect(await api.download('media/p?variant=preview'), [1, 2, 3]);
+    expect(calls, [
+      'GET /base/v1/media/p Bearer access-a',
+      'POST /base/v1/auth/refresh',
+      'GET /base/v1/media/p Bearer access-b',
+    ]);
+  });
+
+  test('un fichier refusé donne une erreur claire', () async {
+    final api = client((request) => answer({'code': 'photo_hidden'}, 403));
+    await api.signIn(tokens('a'));
+    await expectLater(api.download('media/p'), fails(Failure.notFound));
+    final big = client((request) => answer({'code': 'too_large'}, 413));
+    await big.signIn(tokens('a'));
+    await expectLater(
+      big.upload(
+        'PUT',
+        'me/photo',
+        field: 'photo',
+        bytes: Uint8List(3),
+        filename: 'photo.jpg',
+        contentType: 'image/jpeg',
+      ),
+      fails(Failure.invalidMedia),
+    );
   });
 }

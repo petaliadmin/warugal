@@ -78,6 +78,13 @@ abstract class Strings {
   String photoBody({required bool blurred});
   String get yourPhoto;
   String get keepPhoto;
+  String get shootPhoto;
+  String get pickPhoto;
+  String get removePhoto;
+  String get photoWaiting;
+  String get myPhoto;
+  String get myPhotoBody;
+  String get noPhotoYet;
   String get idImage;
   String get idTitle;
   String get idDocument;

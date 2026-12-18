@@ -15,7 +15,9 @@ import '../../core/widgets/pages.dart';
 import '../../core/widgets/portrait.dart';
 import '../../core/widgets/tappable.dart';
 import '../../core/widgets/waveform.dart';
+import '../../data/device.dart';
 import '../../domain/conversation.dart';
+import '../../domain/failure.dart';
 import '../../domain/journey.dart';
 import '../../state/app_scope.dart';
 import '../../state/session.dart';
@@ -31,22 +33,49 @@ class ConversationScreen extends StatefulWidget {
 }
 
 class _ConversationScreenState extends State<ConversationScreen> {
-  int? _playing;
+  String? _playing;
   Timer? _timer;
+  VoicePlayer? _player;
 
-  void _play(Message message) {
+  /// Joue ou arrête un vocal. Sans son réel (données fictives), l'écoute est
+  /// simulée quelques secondes.
+  Future<void> _play(Message message) async {
+    final app = context.app;
+    final player = app.device.player;
     _timer?.cancel();
-    final start = _playing != message.id;
-    setState(() => _playing = start ? message.id : null);
+    final start = _playing != message.key;
+    // D'abord arrêter : la fin de l'écoute précédente remet [_playing] à nul.
+    await player.stop();
+    if (!mounted) return;
+    setState(() => _playing = start ? message.key : null);
     if (!start) return;
-    _timer = Timer(const Duration(seconds: 4), () {
-      setState(() => _playing = null);
-    });
+    final local = message.voiceBytes;
+    final remote = message.voiceId;
+    if (local == null && remote == null) {
+      _timer = Timer(const Duration(seconds: 4), _stopped);
+      return;
+    }
+    try {
+      final bytes = local ?? await app.media.read(remote!);
+      if (!mounted || _playing != message.key) return;
+      await player.play(bytes, onDone: _stopped);
+    } on FailureException catch (error) {
+      _stopped();
+      if (mounted) app.check(error.failure);
+    } on Exception {
+      _stopped();
+      if (mounted) app.check(Failure.invalidMedia);
+    }
+  }
+
+  void _stopped() {
+    if (mounted) setState(() => _playing = null);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _player = context.app.device.player;
     final conversation = currentConversation(context);
     if (conversation == null || !conversation.unread) return;
     // Après l'affichage : marquer comme lu redessine l'écran.
@@ -58,6 +87,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_player?.stop());
     super.dispose();
   }
 
@@ -81,8 +111,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
         MessageBubble(
           key: ValueKey(message.key),
           message: message,
-          playing: _playing == message.id,
-          onPlay: () => _play(message),
+          playing: _playing == message.key,
+          onPlay: () => unawaited(_play(message)),
         ),
     ];
     return AppPage(
@@ -107,10 +137,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
             _Closed(name: conversation.partner.firstName)
           else
             Composer(
-              voice: !context.app.connected,
+              recorder: context.app.connected
+                  ? context.app.device.recorder
+                  : null,
               onText: (text) => unawaited(conversations.sendText(id, text)),
-              onVoice: (seconds) =>
-                  unawaited(conversations.sendVoice(id, seconds)),
+              onVoice: (seconds, bytes) =>
+                  unawaited(conversations.sendVoice(id, seconds, bytes: bytes)),
               onIdeas: () => context.push(Routes.questions, arguments: id),
             ),
         ],
@@ -169,7 +201,7 @@ class ConversationHeader extends StatelessWidget {
                 label: s.photoOf(partner.firstName),
                 focusRadius: 24,
                 child: Avatar(
-                  partner.portrait.style,
+                  partner.look,
                   size: 48,
                   blur: conversation.partnerPhotoHidden ? 3 : 0,
                 ),

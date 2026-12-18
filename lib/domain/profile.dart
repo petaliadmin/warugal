@@ -34,6 +34,7 @@ class Profile {
     this.voiceSeconds = 28,
     this.identityVerified = true,
     this.photoBlurred = false,
+    this.photoId,
   });
 
   final String id;
@@ -61,4 +62,7 @@ class Profile {
 
   /// Cette personne a choisi de flouter sa photo. Visible par défaut.
   final bool photoBlurred;
+
+  /// Vraie photo envoyée par la personne ; nulle : son illustration.
+  final String? photoId;
 }

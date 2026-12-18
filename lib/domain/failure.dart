@@ -12,6 +12,13 @@ enum Failure {
   tooManyExchanges,
   alreadyExtended,
   exchangeClosed,
+
+  /// Photo illisible, vocal abîmé ou fichier trop lourd.
+  invalidMedia,
+
+  /// Le micro est refusé ou indisponible.
+  microphoneDenied,
+  notFound,
   unknown,
 }
 

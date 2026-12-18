@@ -46,7 +46,7 @@ class MessagesTab extends StatelessWidget {
         for (final (i, c) in conversations.indexed)
           NewsTile(
             leading: Avatar(
-              c.partner.portrait.style,
+              c.partner.look,
               size: 64,
               blur: c.partnerPhotoHidden ? 4 : 0,
             ),

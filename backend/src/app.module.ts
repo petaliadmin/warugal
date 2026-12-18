@@ -16,18 +16,26 @@ import { MembersController } from './members/members.controller.js';
 import { MembersService } from './members/members.service.js';
 import { ProposalsController } from './proposals/proposals.controller.js';
 import { ProposalsService } from './proposals/proposals.service.js';
+import { MediaController } from './media/media.controller.js';
+import { MediaService } from './media/media.service.js';
+import { DevicesController } from './push/devices.controller.js';
+import { FcmClient } from './push/fcm.js';
+import { Notifier, PUSH_SENDER, type PushSender } from './push/notifier.js';
 import { ReportsController } from './reports/reports.controller.js';
 
 /** Monolithe modulaire : un dossier par domaine, une seule application. */
 @Module({})
 export class AppModule {
-  static with(config: Config): DynamicModule {
+  /** [push] remplace l'envoi réel des notifications, pour les tests. */
+  static with(config: Config, push?: PushSender): DynamicModule {
+    const sender = push ?? (config.fcmServiceAccount ? new FcmClient(config.fcmServiceAccount) : null);
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ limit: 120, ttl: 60_000 }])],
       controllers: [
         HealthController, AuthController, MembersController,
         ProposalsController, ExchangesController, ReportsController,
+        MediaController, DevicesController,
       ],
       providers: [
         { provide: CONFIG, useValue: config },
@@ -38,7 +46,8 @@ export class AppModule {
           useFactory: (db: Database) =>
             config.authMode === 'local' ? new LocalAuthGateway(db) : new SupabaseAuthGateway(config, db),
         },
-        MembersService, ProposalsService, ExchangesService,
+        MembersService, ProposalsService, ExchangesService, MediaService, Notifier,
+        { provide: PUSH_SENDER, useValue: sender },
         { provide: APP_FILTER, useClass: ErrorFilter },
         // Le débit d'abord : un flot de faux jetons ne coûte alors presque rien.
         { provide: APP_GUARD, useClass: ThrottlerGuard },

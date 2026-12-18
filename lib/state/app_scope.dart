@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
@@ -6,6 +7,7 @@ import '../core/l10n/strings.dart';
 import '../data/api/api_client.dart';
 import '../data/api/api_repositories.dart';
 import '../data/api/token_store.dart';
+import '../data/device.dart';
 import '../data/fake_repositories.dart';
 import '../data/repositories.dart';
 import '../domain/failure.dart';
@@ -13,6 +15,7 @@ import '../domain/localized.dart';
 import '../domain/profile.dart';
 import 'account.dart';
 import 'conversations.dart';
+import 'media.dart';
 import 'proposals.dart';
 import 'session.dart';
 
@@ -25,19 +28,26 @@ class AppState {
     this._members = const FakeMemberRepository(),
     ProfileRepository profiles = const FakeProfileRepository(),
     ConversationRepository? conversations,
+    MediaRepository media = const FakeMediaRepository(),
+    this.device = const Device(),
     this.connected = false,
   }) : session = session ?? Session(),
        account = Account(auth),
        proposals = Proposals(profiles),
        conversations = Conversations(
          conversations ?? FakeConversationRepository(),
-       );
+       ),
+       media = MediaLoader(media, device.files) {
+    MediaLoader.current = this.media;
+    account.addListener(_followAccount);
+  }
 
   /// Données de l'API placée à l'adresse [base].
   factory AppState.connected(
     Uri base, {
     Session? session,
     TokenStore store = const SecureTokenStore(),
+    Device device = const Device(),
   }) {
     final api = ApiClient(base, store: store);
     final state = AppState(
@@ -46,6 +56,8 @@ class AppState {
       members: ApiMemberRepository(api),
       profiles: ApiProfileRepository(api),
       conversations: ApiConversationRepository(api),
+      media: ApiMediaRepository(api),
+      device: device,
       connected: true,
     );
     api.onSignedOut = () => unawaited(state.account.signOut());
@@ -57,10 +69,28 @@ class AppState {
   final Proposals proposals;
   final Conversations conversations;
   final MemberRepository _members;
+  final MediaLoader media;
+
+  /// Appareil photo, micro, haut-parleur et notifications du téléphone.
+  final Device device;
 
   /// Vrai avec l'API. Ce que le serveur ne gère pas encore est alors masqué :
-  /// voix, contrôle d'identité et wali.
+  /// contrôle d'identité et wali.
   final bool connected;
+
+  /// Le profil existe sur le serveur : une photo peut y être envoyée.
+  bool _registered = false;
+
+  /// Notification reçue ou touchée : de quoi rafraîchir les écrans.
+  final _pushes = StreamController<Map<String, String>>.broadcast();
+  Stream<Map<String, String>> get pushes => _pushes.stream;
+
+  /// Notification touchée par le membre : l'échange à ouvrir, s'il y en a un.
+  final _opened = StreamController<String?>.broadcast();
+  Stream<String?> get openedFromPush => _opened.stream;
+
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  bool _pushStarted = false;
 
   /// Dernier échec à montrer au membre.
   final notice = ValueNotifier<Failure?>(null);
@@ -87,19 +117,101 @@ class AppState {
   Future<bool> _enter() async {
     final member = await _members.me();
     if (member == null) return false;
+    _registered = true;
     session.restore(member);
     await load();
+    unawaited(_startPush());
     return true;
   }
 
   /// Après la connexion d'un membre déjà inscrit.
   Future<Failure?> enter() => _try(_enter);
 
-  /// Enregistre les réponses d'inscription, puis charge les profils.
-  Future<Failure?> completeSignUp() => _try(() async {
-    await _members.save(session.member);
-    await _enter();
+  /// Enregistre les réponses d'inscription, puis charge les profils. La
+  /// photo choisie part ensuite : son échec n'empêche pas d'entrer.
+  Future<Failure?> completeSignUp() async {
+    final failure = await _try(() async {
+      await _members.save(session.member);
+      await _enter();
+    });
+    if (failure == null && session.newPhoto != null) check(await _sendPhoto());
+    return failure;
+  }
+
+  /// Prend ou choisit une photo, puis l'envoie si le profil existe déjà.
+  /// Pendant l'inscription, elle attend la fin de celle-ci.
+  Future<Failure?> choosePhoto({required bool camera}) async {
+    final Uint8List? bytes;
+    try {
+      bytes = await device.photos.pick(camera: camera);
+    } on Exception {
+      return Failure.invalidMedia;
+    }
+    if (bytes == null) return null;
+    session.setNewPhoto(bytes);
+    return connected && _registered ? _sendPhoto() : null;
+  }
+
+  /// Renvoie la photo restée sur le téléphone après une coupure.
+  Future<Failure?> retryPhoto() => _sendPhoto();
+
+  Future<Failure?> _sendPhoto() => _try(() async {
+    final bytes = session.newPhoto;
+    if (bytes == null) return;
+    session.photoSaved(await media.repository.uploadPhoto(bytes));
   });
+
+  Future<Failure?> removePhoto() => _try(() async {
+    if (connected) await media.repository.removePhoto();
+    session.photoSaved(null);
+  });
+
+  /// Demande l'autorisation, puis inscrit ce téléphone pour les notifications.
+  Future<void> _startPush() async {
+    final push = device.push;
+    if (push == null || !connected || _pushStarted) return;
+    _pushStarted = true;
+    _subscriptions
+      ..add(push.tokenRefresh.listen((token) => unawaited(_register(token))))
+      ..add(push.received.listen(_pushes.add))
+      ..add(
+        push.opened.listen((data) {
+          _pushes.add(data);
+          _opened.add(data['exchangeId']);
+        }),
+      );
+    try {
+      final first = await push.initial();
+      if (first != null) _opened.add(first['exchangeId']);
+      final token = await push.token();
+      if (token != null) await _register(token);
+    } on Exception {
+      // Sans notification, l'app se met quand même à jour à l'écran.
+    }
+  }
+
+  Future<void> _register(String token) async {
+    final push = device.push;
+    if (push == null || !account.signedIn) return;
+    try {
+      await media.repository.registerDevice(token, push.platform);
+    } on FailureException {
+      // Réessayé au prochain démarrage.
+    }
+  }
+
+  /// À la déconnexion, ce téléphone ne doit plus rien recevoir pour ce membre.
+  void _followAccount() {
+    if (account.signedIn) return;
+    _registered = false;
+    if (!_pushStarted) return;
+    _pushStarted = false;
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _subscriptions.clear();
+    unawaited(device.push?.forget().catchError((Object _) {}));
+  }
 
   /// Charge les données qui dépendent du membre connecté.
   Future<void> load() {
@@ -167,6 +279,13 @@ class AppState {
   }
 
   void dispose() {
+    account.removeListener(_followAccount);
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    unawaited(_pushes.close());
+    unawaited(_opened.close());
+    if (identical(MediaLoader.current, media)) MediaLoader.current = null;
     session.dispose();
     account.dispose();
     proposals.dispose();

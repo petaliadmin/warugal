@@ -23,6 +23,8 @@ class Session extends ChangeNotifier {
   bool _identityVerified = true;
   bool _hasWali = true;
   bool _waliCanRead = true;
+  String? _photoId;
+  Uint8List? _newPhoto;
   final Set<PrivacySetting> _privacy = {
     PrivacySetting.discreetAlerts,
     PrivacySetting.hidePresence,
@@ -37,6 +39,13 @@ class Session extends ChangeNotifier {
   bool get identityVerified => _identityVerified;
   bool get hasWali => _hasWali;
   bool get waliCanRead => _hasWali && _waliCanRead;
+
+  /// Photo conservée par le serveur.
+  String? get photoId => _photoId;
+
+  /// Photo choisie sur le téléphone, pas encore envoyée (pendant
+  /// l'inscription, ou si le réseau a manqué).
+  Uint8List? get newPhoto => _newPhoto;
 
   /// Prénom saisi, ou celui du membre fictif tant que le champ est vide.
   String get firstName => _firstName.trim().isEmpty
@@ -77,6 +86,7 @@ class Session extends ChangeNotifier {
     _delay = member.delay;
     _language = member.language;
     _identityVerified = member.identityVerified;
+    _photoId = member.photoId;
     _hasWali = false;
     _privacy
       ..clear()
@@ -84,6 +94,13 @@ class Session extends ChangeNotifier {
   });
 
   void setLanguage(AppLanguage value) => _set(() => _language = value);
+  void setNewPhoto(Uint8List? bytes) => _set(() => _newPhoto = bytes);
+
+  /// La photo choisie est arrivée sur le serveur sous l'identifiant [id].
+  void photoSaved(String? id) => _set(() {
+    _photoId = id;
+    _newPhoto = null;
+  });
   void setGender(Gender value) => _set(() => _gender = value);
   void setFirstName(String value) => _set(() => _firstName = value);
   void changeAge(int by) =>

@@ -423,7 +423,7 @@ class _ProposalCard extends StatelessWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: open,
                       child: Portrait(
-                        profile.portrait.style,
+                        profile.look,
                         label: hidden
                             ? s.blurredPhotoOf(profile.firstName)
                             : s.photoOf(profile.firstName),
