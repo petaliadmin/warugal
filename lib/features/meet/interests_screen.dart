@@ -17,12 +17,16 @@ import '../../domain/profile.dart';
 import '../../state/app_scope.dart';
 
 /// Répond oui à un intérêt reçu. S'il ouvre l'échange, on le fête.
+///
+/// Le navigateur est pris avant l'attente : la carte qui a lancé la réponse
+/// quitte la liste dès qu'elle est acceptée.
 Future<void> acceptInterest(BuildContext context, Profile profile) async {
   final app = context.app;
+  final navigator = Navigator.of(context);
   final (:failure, :matched) = await app.interests.accept(profile.id);
   if (matched) await app.conversations.refresh();
-  if (!app.check(failure) || !context.mounted) return;
-  if (matched) context.push(Routes.bothSaidYes, arguments: profile.id);
+  if (!app.check(failure) || !navigator.mounted) return;
+  if (matched) navigator.pushNamed(Routes.bothSaidYes, arguments: profile.id);
 }
 
 /// Intérêts reçus et envoyés.
