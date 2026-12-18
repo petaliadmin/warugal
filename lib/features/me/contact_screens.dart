@@ -66,18 +66,22 @@ class _ContactScreenState extends State<ContactScreen> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: AppColors.fieldBorder, width: 1.5),
           ),
-          child: TextField(
-            controller: _controller,
-            minLines: 5,
-            maxLines: 10,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() => _sent = false),
-            style: style,
-            decoration: InputDecoration.collapsed(
-              hintText: s.contactHint,
-              hintStyle: style.copyWith(color: AppColors.placeholder),
-            ).copyWith(counterText: ''),
+          // Le champ de saisie demande une surface Material.
+          child: Material(
+            type: MaterialType.transparency,
+            child: TextField(
+              controller: _controller,
+              minLines: 5,
+              maxLines: 10,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() => _sent = false),
+              style: style,
+              decoration: InputDecoration.collapsed(
+                hintText: s.contactHint,
+                hintStyle: style.copyWith(color: AppColors.placeholder),
+              ).copyWith(counterText: ''),
+            ),
           ),
         ),
         if (_sent)
