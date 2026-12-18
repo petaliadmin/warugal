@@ -26,8 +26,8 @@ flutter build apk --release
 ```
 
 L'intégration continue fait de même à chaque envoi sur `main` et met l'APK à
-disposition dans l'onglet *Actions* : `warugal-apk` utilise l'API,
-`warugal-apk-demo` les données fictives.
+disposition dans l'onglet *Actions* (`warugal-apk`). Il utilise l'API ; pour
+la démonstration sans serveur, lancer `flutter run` sans `API_URL`.
 Elle le dépose aussi dans Google Drive, une fois le
 [script de dépôt](tool/drive/README.md) installé.
 
