@@ -219,6 +219,8 @@ class ApiClient {
     'exchange_closed' => Failure.exchangeClosed,
     'invalid_media' => Failure.invalidMedia,
     'already_verified' => Failure.alreadyVerified,
+    'suspended' => Failure.suspended,
+    'phone_taken' => Failure.phoneTaken,
     'too_large' => Failure.invalidMedia,
     'photo_hidden' || 'not_found' => Failure.notFound,
     _ when status == 502 || status == 503 || status == 504 => Failure.offline,

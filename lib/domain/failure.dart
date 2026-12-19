@@ -21,6 +21,12 @@ enum Failure {
 
   /// L'identité est déjà vérifiée : rien à renvoyer.
   alreadyVerified,
+
+  /// Compte suspendu par l'équipe.
+  suspended,
+
+  /// Ce numéro appartient déjà à un autre compte.
+  phoneTaken,
   notFound,
   unknown,
 }

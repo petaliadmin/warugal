@@ -12,6 +12,7 @@ import '../data/fake_repositories.dart';
 import '../data/repositories.dart';
 import '../domain/failure.dart';
 import '../domain/localized.dart';
+import '../domain/member.dart';
 import '../domain/profile.dart';
 import 'account.dart';
 import 'conversations.dart';
@@ -99,9 +100,21 @@ class AppState {
   /// Dernier échec à montrer au membre.
   final notice = ValueNotifier<Failure?>(null);
 
+  /// Bonne nouvelle à montrer quelques secondes (numéro changé…).
+  final info = ValueNotifier<String?>(null);
+
+  void inform(String message) {
+    info.value = null;
+    info.value = message;
+  }
+
   /// Montre [failure], s'il y en a un. Vrai si tout va bien.
   bool check(Failure? failure) {
     if (failure == null) return true;
+    if (failure == Failure.suspended) {
+      session.markSuspended();
+      return false;
+    }
     notice.value = null;
     notice.value = failure;
     return false;
@@ -123,6 +136,8 @@ class AppState {
     if (member == null) return false;
     _registered = true;
     session.restore(member);
+    // Suspendu : rien d'autre à charger, l'écran de suspension suffit.
+    if (member.suspended) return true;
     if (connected && !member.identityVerified) {
       // Seulement utile à l'écran « Moi » : un échec n'empêche pas d'entrer.
       try {
@@ -304,6 +319,15 @@ class AppState {
     ),
   );
 
+  /// Enregistre les détails modifiés du profil.
+  Future<Failure?> saveProfile() => _try(() => _members.save(session.member));
+
+  /// Âges recherchés ; les profils de demain en tiennent compte.
+  Future<Failure?> saveSeeking(Seeking seeking) => _try(() async {
+    if (connected) await _members.saveSeeking(seeking);
+    session.setSeeking(seeking);
+  });
+
   /// Se déconnecte : les jetons sont effacés du téléphone, et l'app revient
   /// à l'accueil. Le profil reste sur le serveur.
   Future<void> signOut() => account.signOut();
@@ -323,6 +347,7 @@ class AppState {
       await action();
       return null;
     } on FailureException catch (error) {
+      if (error.failure == Failure.suspended) session.markSuspended();
       return error.failure;
     }
   }
@@ -366,6 +391,7 @@ class AppState {
     interests.dispose();
     conversations.dispose();
     notice.dispose();
+    info.dispose();
   }
 }
 

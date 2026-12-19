@@ -664,3 +664,79 @@ test('signalement vocal et message à l’équipe arrivent à la modération', a
   assert.match(after.text, /Aucun signalement à traiter/);
   assert.match(after.text, /Aucun message/);
 });
+
+test('profil : modifiable après l’inscription, sauf le genre', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const saved = await awa.call('PUT', '/me', {
+    firstName: 'Awa', gender: 'man', age: 31, maritalStatus: 'divorced', marriageDelay: 'asap', language: 'fr',
+    occupation: 'Infirmière à Thiès', quote: 'La confiance d’abord.', practice: 'five_prayers', children: 1,
+    familyInformed: true,
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const me = (await awa.call('GET', '/me')).body;
+  assert.equal(me.gender, 'woman', 'le genre ne change pas');
+  assert.equal(me.age, 31);
+  assert.equal(me.occupation, 'Infirmière à Thiès');
+  assert.equal(me.quote, 'La confiance d’abord.');
+  assert.equal(me.maritalStatus, 'divorced');
+  assert.equal(me.children, 1);
+  assert.deepEqual(me.seeking, { minAge: null, maxAge: null });
+});
+
+test('critères d’âge : respectés des deux côtés', async () => {
+  const ali = await Member.join('Ali', 'man', { age: 34 });
+  const young = await Member.join('Fatou', 'woman', { age: 24 });
+  await Member.join('Awa', 'woman', { age: 30 });
+  const older = await Member.join('Coumba', 'woman', { age: 40 });
+  assert.equal((await ali.call('PUT', '/me/seeking', { minAge: 35, maxAge: 25 })).status, 400);
+  assert.equal((await ali.call('PUT', '/me/seeking', { minAge: 25, maxAge: 38 })).status, 200);
+  // Fatou ne veut pas d'un homme de plus de 30 ans.
+  await young.call('PUT', '/me/seeking', { minAge: null, maxAge: 30 });
+  const names = (await ali.today()).map((item) => item.profile.firstName);
+  assert.deepEqual(names, ['Awa']);
+  assert.ok(!(await older.today()).some((item) => item.profile.id === ali.id), 'Ali exclut Coumba, et réciproquement');
+});
+
+test('suspension : le compte ne peut plus rien faire, puis est réactivé', async () => {
+  const ali = await Member.join('Ali', 'man');
+  const awa = await Member.join('Awa', 'woman');
+  const id = await match(awa, ali);
+  await awa.call('POST', '/reports', { memberId: ali.id, reason: 'money' });
+  const page = await moderation();
+  assert.match(page.text, new RegExp(`/v1/admin/members/${ali.id}/suspend`));
+  assert.equal((await moderate(`/members/${ali.id}/suspend`, { note: 'Demandes d’argent' })).status, 303);
+
+  assert.equal((await ali.call('GET', '/proposals/today')).body.code, 'suspended');
+  assert.equal((await ali.call('POST', `/exchanges/${id}/messages`, { clientId: randomUUID(), text: 'Allô' })).body.code,
+    'suspended');
+  const me = await ali.call('GET', '/me');
+  assert.equal(me.status, 200, 'il voit encore son compte');
+  assert.deepEqual(me.body.suspended, { note: 'Demandes d’argent' });
+  assert.equal((await ali.call('POST', '/support', { message: 'Pourquoi ?' })).status, 204);
+  const khady = await Member.join('Khady', 'woman');
+  assert.ok(!(await khady.today()).some((item) => item.profile.id === ali.id), 'plus proposé');
+
+  assert.match((await moderation()).text, /Comptes suspendus \(1\)/);
+  await moderate(`/members/${ali.id}/reactivate`, {});
+  assert.equal((await ali.call('GET', '/me')).body.suspended, null);
+  assert.equal((await ali.call('GET', '/proposals/today')).status, 200);
+});
+
+test('changer de numéro : code au nouveau numéro, compte gardé', async () => {
+  const awa = await Member.join('Awa', 'woman');
+  const other = await Member.join('Ali', 'man');
+  const otherPhone = (await db.query('select phone from auth.users where id = $1', [other.id])).rows[0].phone;
+  assert.equal((await awa.call('POST', '/me/phone', { phone: `+${otherPhone}`.replace('++', '+') })).body.code,
+    'phone_taken');
+  assert.equal((await awa.call('POST', '/me/phone', { phone: '+221338210000' })).body.code, 'invalid_phone');
+  assert.equal((await awa.call('POST', '/me/phone', { phone: '+221775550101' })).status, 204);
+  assert.equal((await awa.call('POST', '/me/phone/verify', { phone: '+221775550101', code: '000000' })).body.code,
+    'invalid_code');
+  const tokens = await awa.call('POST', '/me/phone/verify', { phone: '+221775550101', code: '123456' });
+  assert.equal(tokens.status, 200);
+  assert.ok(tokens.body.accessToken);
+  // Le nouveau numéro ouvre le même compte.
+  const again = await call('POST', '/auth/verify', { phone: '+221775550101', code: '123456' });
+  assert.equal(again.body.hasProfile, true);
+  assert.equal((await call('GET', '/me', undefined, again.body.accessToken)).body.id, awa.id);
+});

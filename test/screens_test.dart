@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:warugal/app.dart';
 import 'package:warugal/core/router/routes.dart';
 import 'package:warugal/data/device.dart';
+import 'package:warugal/domain/failure.dart';
 import 'package:warugal/domain/localized.dart';
 import 'package:warugal/domain/profile.dart';
 import 'package:warugal/features/meet/interest_screens.dart';
@@ -154,6 +155,30 @@ void main() {
     await tester.tap(find.text('Envoyer'));
     await settle(tester);
     expect(find.text('Merci, votre message est bien arrivé.'), findsOneWidget);
+  });
+
+  testWidgets('le profil se modifie après l’inscription', (tester) async {
+    final state = await open(tester, Routes.editProfile);
+    await tester.enterText(
+      find.byType(EditableText).at(1),
+      'Infirmière à Thiès',
+    );
+    await tester.ensureVisible(find.text('Oui, divorcé(e)'));
+    await tester.tap(find.text('Oui, divorcé(e)'));
+    await tester.pump();
+    await tester.tap(find.text('Enregistrer'));
+    await settle(tester);
+    expect(state.session.occupation, 'Infirmière à Thiès');
+    expect(state.session.status, MaritalStatus.divorced);
+  });
+
+  testWidgets('un compte suspendu ne voit que l’écran qui l’explique', (
+    tester,
+  ) async {
+    final state = await open(tester, Routes.meet);
+    state.check(Failure.suspended);
+    await settle(tester);
+    expect(find.text('Votre compte est suspendu'), findsOneWidget);
   });
 
   testWidgets('la langue change toute l’interface', (tester) async {

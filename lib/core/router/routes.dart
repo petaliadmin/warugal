@@ -39,6 +39,10 @@ abstract final class Routes {
   static const report = '/signaler';
   static const reportVoice = '/signaler-voix';
   static const contact = '/contact';
+  static const editProfile = '/mon-profil';
+  static const seeking = '/ages-recherches';
+  static const changePhone = '/changer-numero';
+  static const suspended = '/suspendu';
   static const reported = '/signal-recu';
 
   static const all = [
@@ -54,5 +58,6 @@ abstract final class Routes {
     messages, conversation, questions, unveil, offline,
     journey, checkpoint, engaged, farewell,
     me, myPhoto, safety, report, reportVoice, reported, contact,
+    editProfile, seeking, changePhone, suspended,
   ];
 }

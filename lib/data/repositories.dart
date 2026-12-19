@@ -21,6 +21,12 @@ abstract interface class AuthRepository {
   /// Vrai si une connexion précédente est encore valable.
   Future<bool> restore();
   Future<void> signOut();
+
+  /// Envoie un code au nouveau numéro du membre connecté.
+  Future<void> requestPhoneChange(String phone);
+
+  /// Confirme le nouveau numéro ; le compte reste le même.
+  Future<void> confirmPhoneChange(String phone, String code);
 }
 
 /// Profil et réglages du membre connecté.
@@ -28,6 +34,7 @@ abstract interface class MemberRepository {
   /// Nul si l'inscription n'est pas terminée.
   Future<Member?> me();
   Future<void> save(Member member);
+  Future<void> saveSeeking(Seeking seeking);
   Future<void> saveSettings({
     required Set<PrivacySetting> privacy,
     required AppLanguage language,

@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthController } from './auth/auth.controller.js';
+import { PhoneController } from './auth/phone.controller.js';
 import { AuthGateway } from './auth/auth.gateway.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { LocalAuthGateway } from './auth/local-auth.gateway.js';
@@ -37,7 +38,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ limit: 120, ttl: 60_000 }])],
       controllers: [
-        HealthController, AuthController, MembersController,
+        HealthController, AuthController, PhoneController, MembersController,
         ProposalsController, ExchangesController, ReportsController,
         MediaController, DevicesController, InterestsController, IdentityController, AdminController,
       ],

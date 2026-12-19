@@ -28,6 +28,14 @@ class Session extends ChangeNotifier {
   String? _voiceId;
   RecordedVoice? _newVoice;
   IdentityStatus _identity = IdentityStatus.none;
+  String? _occupation;
+  String? _quote;
+  Practice? _practice;
+  int? _children;
+  bool? _familyInformed;
+  Seeking _seeking = (minAge: null, maxAge: null);
+  bool _suspended = false;
+  String? _suspensionNote;
   final Set<PrivacySetting> _privacy = {
     PrivacySetting.discreetAlerts,
     PrivacySetting.hidePresence,
@@ -86,7 +94,25 @@ class Session extends ChangeNotifier {
     delay: _delay,
     language: _language,
     privacy: {..._privacy},
+    occupation: _occupation,
+    quote: _quote,
+    practice: _practice,
+    children: _children,
+    familyInformed: _familyInformed,
+    seeking: _seeking,
   );
+
+  String? get occupation => _occupation;
+  String? get quote => _quote;
+  Practice? get practice => _practice;
+  int? get children => _children;
+  bool? get familyInformed => _familyInformed;
+  Seeking get seeking => _seeking;
+
+  /// Compte suspendu par l'équipe : seuls le contact et la suppression
+  /// restent possibles.
+  bool get suspended => _suspended;
+  String? get suspensionNote => _suspensionNote;
 
   /// Le prénom n'a pas d'exemple par défaut quand il sera vraiment enregistré.
   bool get hasFirstName => _firstName.trim().isNotEmpty;
@@ -102,6 +128,14 @@ class Session extends ChangeNotifier {
     _language = member.language;
     _identityVerified = member.identityVerified;
     _photoId = member.photoId;
+    _occupation = member.occupation;
+    _quote = member.quote;
+    _practice = member.practice;
+    _children = member.children;
+    _familyInformed = member.familyInformed;
+    _seeking = member.seeking;
+    _suspended = member.suspended;
+    _suspensionNote = member.suspensionNote;
     _voiceId = member.voiceId;
     // Une présentation enregistrée pendant l'inscription attend encore l'envoi.
     _voiceSeconds = _newVoice?.seconds ?? member.voiceSeconds ?? 0;
@@ -136,6 +170,34 @@ class Session extends ChangeNotifier {
     _photoId = id;
     _newPhoto = null;
   });
+
+  /// Détails du profil, modifiables après l'inscription.
+  void setDetails({
+    required String firstName,
+    required int age,
+    required MaritalStatus status,
+    required MarriageDelay delay,
+    required String occupation,
+    required String quote,
+    required Practice? practice,
+    required int children,
+    required bool familyInformed,
+  }) => _set(() {
+    _firstName = firstName.trim();
+    _age = age.clamp(minAge, maxAge);
+    _status = status;
+    _delay = delay;
+    _occupation = occupation.trim();
+    _quote = quote.trim();
+    _practice = practice;
+    _children = children;
+    _familyInformed = familyInformed;
+  });
+
+  void setSeeking(Seeking value) => _set(() => _seeking = value);
+
+  /// L'API a refusé une action : le compte est suspendu.
+  void markSuspended() => _set(() => _suspended = true);
   void setGender(Gender value) => _set(() => _gender = value);
   void setFirstName(String value) => _set(() => _firstName = value);
   void changeAge(int by) =>

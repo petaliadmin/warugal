@@ -65,16 +65,20 @@ export class AuthController {
     return this.auth.refresh(refreshToken);
   }
 
-  /** N'accepte que les mobiles : un SMS vers un fixe est perdu. */
   private mobile(input: string): string {
-    const phone = parsePhoneNumberFromString(input);
-    if (!phone?.isValid()) {
-      throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'invalid_phone');
-    }
-    const allowed = this.config.smsCountries;
-    if (allowed.size > 0 && !allowed.has(phone.country ?? '')) {
-      throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'country_not_supported');
-    }
-    return phone.number;
+    return mobileNumber(input, this.config);
   }
+}
+
+/** N'accepte que les mobiles : un SMS vers un fixe est perdu. */
+export function mobileNumber(input: string, config: Config): string {
+  const phone = parsePhoneNumberFromString(input);
+  if (!phone?.isValid()) {
+    throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'invalid_phone');
+  }
+  const allowed = config.smsCountries;
+  if (allowed.size > 0 && !allowed.has(phone.country ?? '')) {
+    throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'country_not_supported');
+  }
+  return phone.number;
 }

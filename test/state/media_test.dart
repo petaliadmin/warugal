@@ -171,6 +171,9 @@ class Registered implements MemberRepository {
 
   @override
   Future<void> deleteAccount() async {}
+
+  @override
+  Future<void> saveSeeking(Seeking seeking) async {}
 }
 
 /// Connexion API simulée sur des dépôts fictifs.

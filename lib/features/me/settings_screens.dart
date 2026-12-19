@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
 
+import '../../core/painting/app_icon.dart';
 import '../../core/router/navigation.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/buttons.dart';
+import '../../core/widgets/choice_tile.dart';
 import '../../core/widgets/pages.dart';
 import '../../core/widgets/toggle_tile.dart';
 import '../../state/app_scope.dart';
@@ -40,6 +42,19 @@ class _SafetyScreenState extends State<SafetyScreen> {
     return DetailPage(
       title: s.mySafety,
       body: [
+        ChoiceTile(
+          s.seekingTitle,
+          icon: WarugalIcons.interest,
+          detail: s.seekingNote(session.seeking.minAge, session.seeking.maxAge),
+          onTap: () => context.push(Routes.seeking),
+        ),
+        if (context.app.connected)
+          ChoiceTile(
+            s.changePhone,
+            icon: WarugalIcons.phone,
+            detail: s.changePhoneNote,
+            onTap: () => context.push(Routes.changePhone),
+          ),
         for (final MapEntry(key: setting, value: (title, detail))
             in texts.entries)
           ToggleTile(

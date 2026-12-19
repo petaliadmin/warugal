@@ -45,6 +45,24 @@ export class LocalAuthGateway extends AuthGateway {
     return this.read(accessToken, 'authenticated');
   }
 
+  /** Numéros en attente de confirmation, par membre. */
+  private readonly pending = new Map<string, string>();
+
+  async requestPhoneChange(_token: string, userId: string, phone: string): Promise<void> {
+    const taken = await this.db.one('select 1 from auth.users where phone = $1 and id <> $2', [phone, userId]);
+    if (taken) throw new ApiError(HttpStatus.CONFLICT, 'phone_taken');
+    this.pending.set(userId, phone);
+  }
+
+  async confirmPhoneChange(_token: string, userId: string, phone: string, code: string): Promise<Tokens> {
+    if (this.pending.get(userId) !== phone || code !== LocalAuthGateway.code) {
+      throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'invalid_code');
+    }
+    this.pending.delete(userId);
+    await this.db.many('update auth.users set phone = $2 where id = $1', [userId, phone]);
+    return this.issue(userId);
+  }
+
   async deleteUser(userId: string): Promise<void> {
     await this.db.many('delete from auth.users where id = $1', [userId]);
   }

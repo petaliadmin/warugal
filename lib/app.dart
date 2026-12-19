@@ -26,18 +26,21 @@ class WarugalApp extends StatefulWidget {
 class _WarugalAppState extends State<WarugalApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late bool _signedIn = widget.state.account.signedIn;
+  late bool _suspended = widget.state.session.suspended;
   StreamSubscription<String?>? _opened;
 
   @override
   void initState() {
     super.initState();
     widget.state.account.addListener(_followAccount);
+    widget.state.session.addListener(_followSuspension);
     _opened = widget.state.openedFromPush.listen(_openFromPush);
   }
 
   @override
   void dispose() {
     widget.state.account.removeListener(_followAccount);
+    widget.state.session.removeListener(_followSuspension);
     unawaited(_opened?.cancel());
     super.dispose();
   }
@@ -54,6 +57,20 @@ class _WarugalAppState extends State<WarugalApp> {
       if (known) {
         navigator.pushNamed(Routes.conversation, arguments: exchangeId);
       }
+    });
+  }
+
+  /// Un compte suspendu n'a plus accès qu'à l'écran qui l'explique.
+  void _followSuspension() {
+    final suspended = widget.state.session.suspended;
+    final now = !_suspended && suspended;
+    _suspended = suspended;
+    if (!now) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigator.currentState?.pushNamedAndRemoveUntil(
+        Routes.suspended,
+        (_) => false,
+      );
     });
   }
 
@@ -86,7 +103,9 @@ class _WarugalAppState extends State<WarugalApp> {
           for (final language in AppLanguage.values) Locale(language.name),
         ],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        initialRoute: widget.initialRoute ?? Routes.opening,
+        initialRoute: widget.state.session.suspended
+            ? Routes.suspended
+            : widget.initialRoute ?? Routes.opening,
         onGenerateRoute: onGenerateRoute,
         onGenerateInitialRoutes: (name) => [
           onGenerateRoute(RouteSettings(name: name)),

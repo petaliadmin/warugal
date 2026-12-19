@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Put } from 
 import { ApiBearerAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
-import { UserId } from '../auth/auth.guard.js';
+import { AllowSuspended, UserId } from '../auth/auth.guard.js';
 import {
   type Gender, genders, maritalStatuses, type MemberRow, marriageDelays, minAge, practices, toSelf,
 } from './member.js';
@@ -69,6 +69,15 @@ export class SettingsBody {
   language?: MemberRow['language'];
 }
 
+/** Âges recherchés ; `null` retire la limite. */
+export class SeekingBody {
+  @IsOptional() @IsInt() @Min(18) @Max(99)
+  minAge?: number | null;
+
+  @IsOptional() @IsInt() @Min(18) @Max(99)
+  maxAge?: number | null;
+}
+
 @ApiTags('Mon compte')
 @ApiBearerAuth()
 @Controller('me')
@@ -76,6 +85,7 @@ export class MembersController {
   constructor(private readonly members: MembersService) {}
 
   @Get()
+  @AllowSuspended()
   async me(@UserId() id: string) {
     return toSelf(await this.members.require(id));
   }
@@ -90,7 +100,14 @@ export class MembersController {
     return toSelf(await this.members.updateSettings(id, body));
   }
 
+  /** Les profils proposés dès demain respectent ces âges. */
+  @Put('seeking')
+  async seeking(@UserId() id: string, @Body() body: SeekingBody) {
+    return toSelf(await this.members.updateSeeking(id, body.minAge ?? null, body.maxAge ?? null));
+  }
+
   @Delete()
+  @AllowSuspended()
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(@UserId() id: string): Promise<void> {
     return this.members.delete(id);

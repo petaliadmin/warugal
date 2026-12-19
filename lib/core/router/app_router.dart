@@ -14,6 +14,7 @@ import '../../features/journey/ending_screens.dart';
 import '../../features/journey/journey_screens.dart';
 import '../../features/me/contact_screens.dart';
 import '../../features/me/my_photo_screen.dart';
+import '../../features/me/profile_edit_screens.dart';
 import '../../features/me/report_screens.dart';
 import '../../features/me/settings_screens.dart';
 import '../../features/meet/interest_screens.dart';
@@ -59,6 +60,10 @@ final Map<String, WidgetBuilder> _screens = {
   Routes.report: (_) => const ReportScreen(),
   Routes.reportVoice: (_) => const ReportVoiceScreen(),
   Routes.contact: (_) => const ContactScreen(),
+  Routes.editProfile: (_) => const EditProfileScreen(),
+  Routes.seeking: (_) => const SeekingScreen(),
+  Routes.changePhone: (_) => const ChangePhoneScreen(),
+  Routes.suspended: (_) => const SuspendedScreen(),
   Routes.reported: (_) => const ReportedScreen(),
 };
 

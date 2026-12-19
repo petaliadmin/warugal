@@ -35,6 +35,20 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => _api.signOut();
+
+  @override
+  Future<void> requestPhoneChange(String phone) =>
+      _api.post('me/phone', {'phone': phone});
+
+  @override
+  Future<void> confirmPhoneChange(String phone, String code) async {
+    final json = await _api.post('me/phone/verify', {
+      'phone': phone,
+      'code': code,
+    });
+    // Les jetons d'avant portent encore l'ancien numéro.
+    await _api.signIn(Tokens.fromJson(json! as Json));
+  }
 }
 
 class ApiMemberRepository implements MemberRepository {
@@ -54,6 +68,12 @@ class ApiMemberRepository implements MemberRepository {
 
   @override
   Future<void> save(Member member) => _api.put('me', memberToJson(member));
+
+  @override
+  Future<void> saveSeeking(Seeking seeking) => _api.put('me/seeking', {
+    'minAge': seeking.minAge,
+    'maxAge': seeking.maxAge,
+  });
 
   @override
   Future<void> saveSettings({

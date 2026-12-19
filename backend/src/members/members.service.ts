@@ -64,6 +64,19 @@ export class MembersService {
     return row;
   }
 
+  async updateSeeking(id: string, minAge: number | null, maxAge: number | null): Promise<MemberRow> {
+    if (minAge !== null && maxAge !== null && minAge > maxAge) {
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_request');
+    }
+    const row = await this.db.one<MemberRow>(
+      `update app.members set seek_age_min = $2, seek_age_max = $3, updated_at = now()
+       where id = $1 returning *`,
+      [id, minAge, maxAge],
+    );
+    if (!row) throw new ApiError(HttpStatus.CONFLICT, 'profile_required');
+    return row;
+  }
+
   /** Efface le compte et, par cascade, tout ce qui s'y rattache. */
   async delete(id: string): Promise<void> {
     await this.auth.deleteUser(id);

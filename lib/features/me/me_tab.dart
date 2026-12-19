@@ -102,6 +102,13 @@ class MeTab extends StatelessWidget {
             children: spaced(10, [
               item(
                 0,
+                WarugalIcons.me,
+                s.editProfile,
+                s.editProfileNote,
+                Routes.editProfile,
+              ),
+              item(
+                0,
                 WarugalIcons.camera,
                 s.myPhoto,
                 session.photoId == null ? s.noPhotoYet : s.myPhotoBody,

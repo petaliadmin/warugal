@@ -14,6 +14,7 @@ import '../../core/widgets/pages.dart';
 import '../../core/widgets/tappable.dart';
 import '../../domain/phone/country.dart';
 import '../../domain/phone/phone_number.dart';
+import '../../state/account.dart';
 import '../../state/app_scope.dart';
 
 /// Numéro de téléphone : pays, puis chiffres, mis en forme et vérifiés.
@@ -64,10 +65,11 @@ class _PhoneScreenState extends State<PhoneScreen> {
   Widget build(BuildContext context) {
     final s = context.s;
     final account = context.app.account;
+    final changing = account.changingPhone;
     return QuestionPage(
       step: 1,
-      title: s.phoneTitle,
-      subtitle: s.phoneBody,
+      title: changing ? s.newPhoneTitle : s.phoneTitle,
+      subtitle: changing ? s.newPhoneBody : s.phoneBody,
       body: [
         BigField(
           label: s.phoneLabel,
@@ -260,12 +262,21 @@ class _CodeScreenState extends State<CodeScreen> {
     if (_controller.text.length != CodeScreen.digits) {
       return setState(() => _error = s.codeIncomplete);
     }
+    final changing = app.account.changingPhone;
     var (:failure, :hasProfile) = await app.account.verify(_controller.text);
-    if (failure == null && hasProfile) failure = await app.enter();
+    if (failure == null && hasProfile && !changing) failure = await app.enter();
     if (!mounted) return;
     if (failure != null) {
       _controller.clear();
       return setState(() => _error = s.failure(failure!));
+    }
+    if (changing) {
+      // Retour aux réglages, d'où le changement est parti.
+      Navigator.of(context).popUntil(
+        (route) => route.settings.name == Routes.safety || route.isFirst,
+      );
+      app.inform(s.phoneChanged);
+      return;
     }
     hasProfile ? context.goHome(Routes.meet) : context.push(Routes.gender);
   }
@@ -325,4 +336,34 @@ class _CodeScreenState extends State<CodeScreen> {
       actions: [PrimaryButton(s.next, busy: account.busy, onTap: _verify)],
     );
   }
+}
+
+/// Changer de numéro : les écrans du numéro et du code, pour le nouveau
+/// numéro. Quitter sans confirmer garde l'ancien.
+class ChangePhoneScreen extends StatefulWidget {
+  const ChangePhoneScreen({super.key});
+
+  @override
+  State<ChangePhoneScreen> createState() => _ChangePhoneScreenState();
+}
+
+class _ChangePhoneScreenState extends State<ChangePhoneScreen> {
+  late final Account _account = context.app.account;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _account.startPhoneChange();
+    });
+  }
+
+  @override
+  void dispose() {
+    _account.cancelPhoneChange();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const PhoneScreen();
 }

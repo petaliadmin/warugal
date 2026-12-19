@@ -7,7 +7,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
 import type {} from 'multer';
-import { UserId } from '../auth/auth.guard.js';
+import { AllowSuspended, UserId } from '../auth/auth.guard.js';
 import { ApiError } from '../common/errors.js';
 import { Database, type Queryable } from '../db/database.js';
 import { isM4a, maxVoiceBytes, voiceMime } from '../media/media.service.js';
@@ -82,6 +82,7 @@ export class ReportsController {
 
   /** Message à l'équipe : une question, un problème, une idée. */
   @Post('support')
+  @AllowSuspended()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
   async support(@UserId() me: string, @Body() body: SupportBody): Promise<void> {

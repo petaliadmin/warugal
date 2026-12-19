@@ -20,6 +20,8 @@ export type ErrorCode =
   | 'profile_required'
   | 'identity_required'
   | 'already_verified'
+  | 'suspended'
+  | 'phone_taken'
   | 'not_found'
   | 'already_matched'
   | 'too_many_exchanges'

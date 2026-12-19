@@ -25,6 +25,10 @@ export interface MemberRow {
   discreet_alerts: boolean;
   hide_presence: boolean;
   paused: boolean;
+  suspended_at: Date | null;
+  suspension_note: string | null;
+  seek_age_min: number | null;
+  seek_age_max: number | null;
   identity_verified_at: Date | null;
   is_demo: boolean;
   photo_id: string | null;
@@ -69,5 +73,9 @@ export function toSelf(row: MemberRow) {
       hidePresence: row.hide_presence,
       pause: row.paused,
     },
+    /** Âges recherchés ; nuls : pas de limite. */
+    seeking: { minAge: row.seek_age_min, maxAge: row.seek_age_max },
+    /** Compte suspendu par l'équipe, avec la raison donnée au membre. */
+    suspended: row.suspended_at ? { note: row.suspension_note } : null,
   };
 }

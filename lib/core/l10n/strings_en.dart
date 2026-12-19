@@ -240,6 +240,74 @@ class StringsEn extends Strings {
   @override
   String get sendReport => 'Send the report';
   @override
+  String get editProfile => 'My profile';
+  @override
+  String get editProfileNote => 'Name, work, sentence, situation';
+  @override
+  String get fieldOccupation => 'Work and city';
+  @override
+  String get occupationHint => 'Nurse in Thiès';
+  @override
+  String get fieldQuote => 'Your sentence';
+  @override
+  String get quoteHint => 'What you are looking for, in a few words';
+  @override
+  String practiceName(Practice practice) => switch (practice) {
+    Practice.fivePrayers => 'Five prayers',
+    Practice.mostPrayers => 'Most prayers',
+    Practice.learning => 'Learning',
+  };
+  @override
+  String get familyInformedLabel => 'My family knows';
+  @override
+  String get familyInformedNote =>
+      'They know I am looking to marry through Warugal.';
+  @override
+  String get save => 'Save';
+  @override
+  String get profileSaved => 'Profile saved.';
+  @override
+  String get firstNameRequired => 'Enter your first name.';
+  @override
+  String get seekingTitle => 'Ages I am looking for';
+  @override
+  String get seekingBody =>
+      'Profiles shown from tomorrow will be in this range. '
+      'Other members do the same on their side.';
+  @override
+  String seekingNote(int? min, int? max) => switch ((min, max)) {
+    (null, null) => 'All ages',
+    (final a?, null) => 'From $a',
+    (null, final b?) => 'Up to $b',
+    (final a?, final b?) => 'From $a to $b',
+  };
+  @override
+  String get seekingFrom => 'From';
+  @override
+  String get seekingTo => 'Up to';
+  @override
+  String get noLimit => 'No limit';
+  @override
+  String get suspendedTitle => 'Your account is suspended';
+  @override
+  String get suspendedBody =>
+      'The team suspended your account after a report. You are no longer '
+      'shown, and your conversations are closed. If you think this is a '
+      'mistake, write to us.';
+  @override
+  String suspendedReason(String note) => 'Reason given: $note';
+  @override
+  String get changePhone => 'Change my number';
+  @override
+  String get changePhoneNote => 'New SIM? Keep your account.';
+  @override
+  String get newPhoneTitle => 'Your new number';
+  @override
+  String get newPhoneBody =>
+      'We send a code to it. Your profile and conversations stay the same.';
+  @override
+  String get phoneChanged => 'Number changed. Your account is the same.';
+  @override
   String get myPhotoBody =>
       'A recent photo, facing the camera, alone. Other members never see the '
       'details hidden in the file, such as the place.';
@@ -687,6 +755,8 @@ class StringsEn extends Strings {
       'Warugal cannot use the microphone. Allow it in your phone settings.',
     Failure.notFound => 'This is no longer available.',
     Failure.alreadyVerified => 'Your identity is already verified.',
+    Failure.suspended => 'Your account is suspended.',
+    Failure.phoneTaken => 'This number already belongs to another account.',
     Failure.unknown => 'Something went wrong. Try again.',
   };
   @override

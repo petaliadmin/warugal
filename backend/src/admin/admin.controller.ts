@@ -32,6 +32,13 @@ interface OpenReport {
   reported_id: string | null;
 }
 
+interface Suspended {
+  id: string;
+  first_name: string;
+  suspended_at: Date;
+  suspension_note: string | null;
+}
+
 interface SupportMessage {
   id: number;
   body: string;
@@ -59,7 +66,7 @@ export class AdminController {
   @Get()
   async page(@Req() request: Request, @Res() response: Response): Promise<void> {
     if (!this.allowed(request, response)) return;
-    const [checks, reports, messages] = await Promise.all([
+    const [checks, reports, messages, suspended] = await Promise.all([
       this.db.many<PendingCheck>(
         `select c.id, m.first_name, m.birth_year, m.gender, c.created_at, c.document_id, c.selfie_id
          from app.identity_checks c join app.members m on m.id = c.member_id
@@ -78,8 +85,12 @@ export class AdminController {
          from app.support_messages s left join app.members m on m.id = s.member_id
          where s.handled_at is null order by s.id desc limit 50`,
       ),
+      this.db.many<Suspended>(
+        `select id, first_name, suspended_at, suspension_note from app.members
+         where suspended_at is not null order by suspended_at desc limit 50`,
+      ),
     ]);
-    this.html(response, render(checks, reports, messages, this.token()));
+    this.html(response, render(checks, reports, messages, suspended, this.token()));
   }
 
   /** Pièces d'identité et vocaux de signalement, pour la modération seulement. */
@@ -107,6 +118,49 @@ export class AdminController {
   ): Promise<void> {
     if (!this.allowed(request, response, form)) return;
     await this.identity.decide(id, form.decision === 'approve', form.note);
+    response.redirect(303, '/v1/admin');
+  }
+
+  /**
+   * Suspend un compte : il n'est plus proposé, ses échanges se ferment, il ne
+   * peut plus rien envoyer. La raison lui est montrée. Réversible.
+   */
+  @Post('members/:id/suspend')
+  async suspend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() form: Record<string, string>,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    if (!this.allowed(request, response, form)) return;
+    await this.db.transaction(async (tx) => {
+      await tx.many(
+        `update app.members set suspended_at = now(), suspension_note = nullif($2, '')
+         where id = $1 and suspended_at is null`,
+        [id, (form.note ?? '').trim().slice(0, 300)],
+      );
+      await tx.many(
+        `update app.exchanges set closed_at = now()
+         where $1 in (woman_id, man_id) and closed_at is null`,
+        [id],
+      );
+      await tx.many('delete from app.interests where $1 in (from_id, to_id)', [id]);
+    });
+    response.redirect(303, '/v1/admin');
+  }
+
+  @Post('members/:id/reactivate')
+  async reactivate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() form: Record<string, string>,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    if (!this.allowed(request, response, form)) return;
+    await this.db.many(
+      'update app.members set suspended_at = null, suspension_note = null where id = $1',
+      [id],
+    );
     response.redirect(303, '/v1/admin');
   }
 
@@ -185,7 +239,9 @@ const reasonLabels: Record<string, string> = {
   other: 'Expliqué par la voix',
 };
 
-function render(checks: PendingCheck[], reports: OpenReport[], messages: SupportMessage[], csrf: string): string {
+function render(
+  checks: PendingCheck[], reports: OpenReport[], messages: SupportMessage[], suspended: Suspended[], csrf: string,
+): string {
   const token = `<input type="hidden" name="csrf" value="${csrf}">`;
   const age = (year: number) => new Date().getFullYear() - year;
   const empty = (text: string) => `<p class="empty">${text}</p>`;
@@ -217,7 +273,14 @@ function render(checks: PendingCheck[], reports: OpenReport[], messages: Support
      <code>${escape(r.reported_id ?? '')}</code></p>
   ${r.details ? `<blockquote>${escape(r.details)}</blockquote>` : ''}
   ${r.voice_id ? `<audio controls preload="none" src="/v1/admin/media/${r.voice_id}"></audio>` : ''}
-  <form method="post" action="/v1/admin/reports/${r.id}/handled">${token}<button>Traité</button></form>
+  <div class="row">
+    <form method="post" action="/v1/admin/reports/${r.id}/handled">${token}<button>Traité</button></form>
+    ${r.reported_id ? `<form method="post" action="/v1/admin/members/${r.reported_id}/suspend" class="row grow">
+      ${token}
+      <input name="note" maxlength="300" placeholder="Raison montrée au membre">
+      <button class="no">Suspendre ${escape(r.reported ?? '')}</button>
+    </form>` : ''}
+  </div>
 </article>`,
         )
         .join('\n')
@@ -233,6 +296,17 @@ function render(checks: PendingCheck[], reports: OpenReport[], messages: Support
         )
         .join('\n')
     : empty('Aucun message.');
+  const blocked = suspended.length
+    ? suspended
+        .map(
+          (m) => `<article>
+  <h3>${escape(m.first_name)} <small>suspendu le ${when(m.suspended_at)}</small></h3>
+  ${m.suspension_note ? `<blockquote>${escape(m.suspension_note)}</blockquote>` : ''}
+  <form method="post" action="/v1/admin/members/${m.id}/reactivate">${token}<button>Réactiver</button></form>
+</article>`,
+        )
+        .join('\n')
+    : empty('Aucun compte suspendu.');
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Modération · Warugal</title>
@@ -246,7 +320,8 @@ function render(checks: PendingCheck[], reports: OpenReport[], messages: Support
   .pair { display: flex; gap: 12px; flex-wrap: wrap; }
   figure { margin: 0; flex: 1 1 280px; } img { width: 100%; border-radius: 6px; background: #eee; }
   figcaption { color: #555c87; font-size: 14px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .grow { flex: 1 1 320px; margin-top: 0; }
   input[name=note] { flex: 1 1 220px; padding: 8px; border: 1px solid #7c84ad; border-radius: 6px; }
   button { padding: 8px 16px; border: 0; border-radius: 6px; background: #1b2160; color: #fff; cursor: pointer; }
   button.ok { background: #1d7a46; } button.no { background: #c22f5c; }
@@ -261,5 +336,7 @@ ${identity}
 ${reported}
 <h2>Messages à l’équipe (${messages.length})</h2>
 ${support}
+<h2>Comptes suspendus (${suspended.length})</h2>
+${blocked}
 </main></body></html>`;
 }

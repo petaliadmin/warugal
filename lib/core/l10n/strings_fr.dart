@@ -251,6 +251,74 @@ class StringsFr extends Strings {
   @override
   String get sendReport => 'Envoyer le signalement';
   @override
+  String get editProfile => 'Mon profil';
+  @override
+  String get editProfileNote => 'Prénom, métier, phrase, situation';
+  @override
+  String get fieldOccupation => 'Métier et ville';
+  @override
+  String get occupationHint => 'Infirmière à Thiès';
+  @override
+  String get fieldQuote => 'Votre phrase';
+  @override
+  String get quoteHint => 'Ce que vous cherchez, en quelques mots';
+  @override
+  String practiceName(Practice practice) => switch (practice) {
+    Practice.fivePrayers => 'Cinq prières',
+    Practice.mostPrayers => 'Souvent',
+    Practice.learning => 'J’apprends',
+  };
+  @override
+  String get familyInformedLabel => 'Ma famille est au courant';
+  @override
+  String get familyInformedNote =>
+      'Elle sait que je cherche à me marier par Warugal.';
+  @override
+  String get save => 'Enregistrer';
+  @override
+  String get profileSaved => 'Profil enregistré.';
+  @override
+  String get firstNameRequired => 'Indiquez votre prénom.';
+  @override
+  String get seekingTitle => 'Âges recherchés';
+  @override
+  String get seekingBody =>
+      'Les profils proposés dès demain seront dans cette tranche. '
+      'Les autres membres font de même de leur côté.';
+  @override
+  String seekingNote(int? min, int? max) => switch ((min, max)) {
+    (null, null) => 'Tous les âges',
+    (final a?, null) => 'À partir de $a ans',
+    (null, final b?) => 'Jusqu’à $b ans',
+    (final a?, final b?) => 'De $a à $b ans',
+  };
+  @override
+  String get seekingFrom => 'À partir de';
+  @override
+  String get seekingTo => 'Jusqu’à';
+  @override
+  String get noLimit => 'Sans limite';
+  @override
+  String get suspendedTitle => 'Votre compte est suspendu';
+  @override
+  String get suspendedBody =>
+      'L’équipe a suspendu votre compte après un signalement. Vous n’êtes '
+      'plus proposé, et vos échanges sont fermés. Si vous pensez à une '
+      'erreur, écrivez-nous.';
+  @override
+  String suspendedReason(String note) => 'Raison donnée : $note';
+  @override
+  String get changePhone => 'Changer de numéro';
+  @override
+  String get changePhoneNote => 'Nouvelle puce ? Gardez votre compte.';
+  @override
+  String get newPhoneTitle => 'Votre nouveau numéro';
+  @override
+  String get newPhoneBody =>
+      'Nous y envoyons un code. Votre profil et vos échanges restent les mêmes.';
+  @override
+  String get phoneChanged => 'Numéro changé. Votre compte est le même.';
+  @override
   String get myPhotoBody =>
       'Une photo récente, de face, seule. Les autres membres ne voient jamais '
       'les informations cachées dans le fichier, comme le lieu.';
@@ -692,6 +760,8 @@ class StringsFr extends Strings {
     Failure.microphoneDenied => 'Warugal n’a pas accès au micro. Autorisez-le dans les réglages du téléphone.',
     Failure.notFound => 'Ce contenu n’est plus disponible.',
     Failure.alreadyVerified => 'Votre identité est déjà vérifiée.',
+    Failure.suspended => 'Votre compte est suspendu.',
+    Failure.phoneTaken => 'Ce numéro est déjà utilisé par un autre compte.',
     Failure.unknown => 'Quelque chose n’a pas marché. Réessayez.',
   };
   @override

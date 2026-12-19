@@ -113,8 +113,25 @@ Member memberFrom(Json json) {
     photoId: json['photoId'] as String?,
     voiceId: (json['voice'] as Json?)?['id'] as String?,
     voiceSeconds: ((json['voice'] as Json?)?['seconds'] as num?)?.toInt(),
+    occupation: json['occupation'] as String?,
+    quote: json['quote'] as String?,
+    practice: _practiceKeys[json['practice']],
+    children: (json['children'] as num?)?.toInt(),
+    familyInformed: json['familyInformed'] as bool?,
+    seeking: (
+      minAge: ((json['seeking'] as Json?)?['minAge'] as num?)?.toInt(),
+      maxAge: ((json['seeking'] as Json?)?['maxAge'] as num?)?.toInt(),
+    ),
+    suspended: json['suspended'] != null,
+    suspensionNote: (json['suspended'] as Json?)?['note'] as String?,
   );
 }
+
+const _practiceKeys = {
+  'five_prayers': Practice.fivePrayers,
+  'most_prayers': Practice.mostPrayers,
+  'learning': Practice.learning,
+};
 
 Json memberToJson(Member member) => {
   'firstName': member.firstName,
@@ -122,6 +139,13 @@ Json memberToJson(Member member) => {
   'gender': _nameOf(_genders, member.gender),
   'maritalStatus': _nameOf(_statuses, member.status),
   'marriageDelay': _nameOf(_delays, member.delay),
+  // Chaîne vide : effacé. Le serveur garde l'ancienne valeur si le champ manque.
+  'occupation': ?member.occupation,
+  'quote': ?member.quote,
+  if (member.practice case final practice?)
+    'practice': _nameOf(_practiceKeys, practice),
+  'children': ?member.children,
+  'familyInformed': ?member.familyInformed,
   'language': member.language.name,
   'blurPhoto': member.privacy.contains(PrivacySetting.blurPhoto),
 };

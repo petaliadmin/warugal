@@ -57,8 +57,13 @@ export class ProposalsService {
        select $1, (now() at time zone 'utc')::date, $2::int + row_number() over (), c.id
        from (
          select m.id from app.members m
-         where m.gender <> $3 and not m.paused
+         where m.gender <> $3 and not m.paused and m.suspended_at is null
            and (m.identity_verified_at is not null or not $4)
+           -- Les âges recherchés, des deux côtés.
+           and ($9::int is null or extract(year from now())::int - m.birth_year >= $9)
+           and ($10::int is null or extract(year from now())::int - m.birth_year <= $10)
+           and (m.seek_age_min is null or extract(year from now())::int - $8::int >= m.seek_age_min)
+           and (m.seek_age_max is null or extract(year from now())::int - $8::int <= m.seek_age_max)
            -- Un membre déjà marié n'est proposé qu'à qui accepte la polygamie.
            and not (m.marital_status = 'married' and $5::boolean is false)
            and not ($6 = 'married' and m.open_to_polygamy is false)
@@ -78,7 +83,7 @@ export class ProposalsService {
          limit ${perDay} - $2::int
        ) c`,
       [me.id, existing, me.gender, this.config.requireIdentity, me.open_to_polygamy,
-        me.marital_status, me.marriage_delay, me.birth_year],
+        me.marital_status, me.marriage_delay, me.birth_year, me.seek_age_min, me.seek_age_max],
     );
   }
 
@@ -189,7 +194,7 @@ export class ProposalsService {
        ) i
        join app.members m on m.id = i.other
        left join app.photo_grants g on g.owner_id = m.id and g.viewer_id = $1
-       where not m.paused
+       where not m.paused and m.suspended_at is null
          and not exists (select from app.exchanges e
                          where (e.woman_id, e.man_id) in (($1, m.id), (m.id, $1)) and e.closed_at is null)
          and not exists (select from app.reports r

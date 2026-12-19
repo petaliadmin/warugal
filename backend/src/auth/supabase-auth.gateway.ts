@@ -69,6 +69,45 @@ export class SupabaseAuthGateway extends AuthGateway {
     await this.db.many('delete from auth.users where id = $1', [userId]);
   }
 
+  async requestPhoneChange(accessToken: string, _userId: string, phone: string): Promise<void> {
+    const response = await this.call('PUT', '/user', accessToken, { phone });
+    if (!response.ok) throw await this.refusal(response, 'sms_unavailable');
+  }
+
+  async confirmPhoneChange(accessToken: string, _userId: string, phone: string, code: string): Promise<Tokens> {
+    const response = await this.call('POST', '/verify', accessToken, { type: 'phone_change', phone, token: code });
+    if (!response.ok) throw await this.refusal(response, 'invalid_code');
+    const session = (await response.json()) as Session;
+    return toTokens(session);
+  }
+
+  /** Appel direct à Supabase Auth, avec le jeton du membre. */
+  private call(method: string, path: string, accessToken: string, body: object) {
+    return fetch(`${this.issuer}${path}`, {
+      method,
+      headers: {
+        apikey: this.config.supabasePublishableKey,
+        authorization: `Bearer ${accessToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+  }
+
+  private async refusal(response: Response, refused: 'sms_unavailable' | 'invalid_code'): Promise<ApiError> {
+    const text = await response.text();
+    if (response.status === 429) return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'too_many_requests');
+    if (text.includes('phone_exists') || text.includes('already been registered')) {
+      return new ApiError(HttpStatus.CONFLICT, 'phone_taken');
+    }
+    if (refused === 'invalid_code' && response.status < 500) {
+      return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'invalid_code');
+    }
+    this.logger.error(`Supabase Auth ${response.status} ${text.slice(0, 300)}`);
+    return new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'sms_unavailable');
+  }
+
   private translate(error: AuthError, refused: 'sms_unavailable' | 'invalid_code' | 'unauthorized') {
     const status = error.status ?? 0;
     if (status === 429) return new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'too_many_requests');

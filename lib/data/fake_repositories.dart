@@ -26,10 +26,19 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> requestPhoneChange(String phone) async {}
+
+  @override
+  Future<void> confirmPhoneChange(String phone, String code) async {}
 }
 
 class FakeMemberRepository implements MemberRepository {
   const FakeMemberRepository();
+
+  @override
+  Future<void> saveSeeking(Seeking seeking) async {}
 
   @override
   Future<Member?> me() async => null;
