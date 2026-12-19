@@ -181,21 +181,8 @@ void main() {
     expect(state.session.suspended, isTrue);
     await settle(tester);
     await tester.pump(const Duration(seconds: 1));
-    final texts = tester
-        .widgetList<RichText>(find.byType(RichText, skipOffstage: false))
-        .map((t) => t.text.toPlainText())
-        .take(12)
-        .join(' | ');
-    expect(
-      find.byType(SuspendedScreen, skipOffstage: false),
-      findsOneWidget,
-      reason: texts,
-    );
-    expect(
-      find.text('Votre compte est suspendu'),
-      findsOneWidget,
-      reason: texts,
-    );
+    expect(find.byType(SuspendedScreen), findsOneWidget);
+    expect(find.text('Votre compte est suspendu'), findsOneWidget);
   });
 
   testWidgets('la langue change toute l’interface', (tester) async {
