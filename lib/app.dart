@@ -46,9 +46,17 @@ class _WarugalAppState extends State<WarugalApp> {
     super.dispose();
   }
 
+  /// Après le prochain rendu, qu'on force : un écran immobile n'en
+  /// demanderait aucun, et la navigation attendrait indéfiniment.
+  void _afterFrame(VoidCallback action) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => action())
+      ..ensureVisualUpdate();
+  }
+
   /// Une notification touchée ouvre l'échange concerné, ou les messages.
   void _openFromPush(String? exchangeId) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    _afterFrame(() {
       final navigator = _navigator.currentState;
       if (navigator == null || !widget.state.account.signedIn) return;
       final known =
@@ -67,7 +75,7 @@ class _WarugalAppState extends State<WarugalApp> {
     final now = !_suspended && suspended;
     _suspended = suspended;
     if (!now) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    _afterFrame(() {
       _navigator.currentState?.pushNamedAndRemoveUntil(
         Routes.suspended,
         (_) => false,
@@ -81,7 +89,7 @@ class _WarugalAppState extends State<WarugalApp> {
     final left = _signedIn && !signedIn;
     _signedIn = signedIn;
     if (!left) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    _afterFrame(() {
       _navigator.currentState?.pushNamedAndRemoveUntil(
         Routes.welcome,
         (_) => false,
