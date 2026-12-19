@@ -26,13 +26,14 @@ class WarugalApp extends StatefulWidget {
 class _WarugalAppState extends State<WarugalApp> {
   final _navigator = GlobalKey<NavigatorState>();
   late bool _signedIn = widget.state.account.signedIn;
-  late bool _suspended = widget.state.session.suspended;
+  bool _suspended = false;
   StreamSubscription<String?>? _opened;
 
   @override
   void initState() {
     super.initState();
     widget.state.account.addListener(_followAccount);
+    _suspended = widget.state.session.suspended;
     widget.state.session.addListener(_followSuspension);
     _opened = widget.state.openedFromPush.listen(_openFromPush);
   }
