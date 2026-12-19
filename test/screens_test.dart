@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:warugal/app.dart';
 import 'package:warugal/core/router/routes.dart';
 import 'package:warugal/data/device.dart';
+import 'package:warugal/features/me/profile_edit_screens.dart';
 import 'package:warugal/domain/failure.dart';
 import 'package:warugal/domain/localized.dart';
 import 'package:warugal/domain/profile.dart';
@@ -177,8 +178,24 @@ void main() {
   ) async {
     final state = await open(tester, Routes.meet);
     state.check(Failure.suspended);
+    expect(state.session.suspended, isTrue);
     await settle(tester);
-    expect(find.text('Votre compte est suspendu'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    final texts = tester
+        .widgetList<RichText>(find.byType(RichText, skipOffstage: false))
+        .map((t) => t.text.toPlainText())
+        .take(12)
+        .join(' | ');
+    expect(
+      find.byType(SuspendedScreen, skipOffstage: false),
+      findsOneWidget,
+      reason: texts,
+    );
+    expect(
+      find.text('Votre compte est suspendu'),
+      findsOneWidget,
+      reason: texts,
+    );
   });
 
   testWidgets('la langue change toute l’interface', (tester) async {
